@@ -165,6 +165,108 @@ def oceni(model, test: pd.DataFrame) -> dict:
     }
 
 
+def krosvalidacija(df: pd.DataFrame, n_splits: int = 5, verbose: bool = True) -> dict:
+    """Cross-validacija за временски серии (TimeSeriesSplit).
+
+    ЗОШТО НЕ ОБИЧНА K-FOLD?
+    ------------------------
+    Кај обична KFold(shuffle=True) соседни часови завршуваат од двете страни
+    на поделбата. Часот 14:00 е во тренинг, часот 15:00 во тест — тие се
+    речиси идентични. Моделот практично го гледа одговорот и R² скока над
+    0.95. Тоа НЕ е резултат, туку течење на информација.
+
+    TimeSeriesSplit секогаш тренира на МИНАТОТО и тестира на ИДНИНАТА:
+
+        fold 1:  [train....][test]
+        fold 2:  [train.........][test]
+        fold 3:  [train..............][test]
+        fold 4:  [train...................][test]
+        fold 5:  [train........................][test]
+
+    Значи првиот fold има најмалку податоци — очекувано е да биде најслаб.
+    Тоа е реален показател колку моделот е стабилен низ времето и низ сезони.
+
+    ЗОШТО И ДНЕВНИ МЕТРИКИ?
+    ------------------------
+    Околу половина од редовите се ноќни часови со продукција точно 0.
+    Секој модел ги погодува тривијално, што ја разводнува MAE надолу и
+    R² нагоре. Затоа се пресметуваат и метрики САМО за часовите со
+    реална продукција — тоа е поостра и почесна оценка.
+
+    Враќа речник со табела по fold и збирна статистика.
+    """
+    from sklearn.model_selection import TimeSeriesSplit
+    from xgboost import XGBRegressor
+
+    f = napravi_features(df)
+    feats = izberi_features(f)
+    X = f[feats]
+    y = f["pv_power_kw"]
+
+    tscv = TimeSeriesSplit(n_splits=n_splits)
+    redovi = []
+
+    for i, (idx_train, idx_test) in enumerate(tscv.split(X), start=1):
+        Xtr, Xte = X.iloc[idx_train], X.iloc[idx_test]
+        ytr, yte = y.iloc[idx_train], y.iloc[idx_test]
+
+        model = XGBRegressor(
+            n_estimators=600, max_depth=10, learning_rate=0.05,
+            subsample=0.8, colsample_bytree=0.8,
+            min_child_weight=3, reg_lambda=1.0,
+            random_state=getattr(config, "RANDOM_SEED", 42), n_jobs=-1,
+        )
+        model.fit(Xtr, ytr)
+
+        pred = np.clip(model.predict(Xte), 0, None)
+        vist = yte.values
+        naivna = Xte["pv_lag24"].values
+
+        den = vist > 0            # само часови со реална продукција
+
+        mae = float(np.mean(np.abs(vist - pred)))
+        mae_naiv = float(np.mean(np.abs(vist - naivna)))
+        rmse = float(np.sqrt(np.mean((vist - pred) ** 2)))
+        r2 = float(1 - np.sum((vist - pred) ** 2) / np.sum((vist - vist.mean()) ** 2))
+
+        mae_den = float(np.mean(np.abs(vist[den] - pred[den])))
+        mae_naiv_den = float(np.mean(np.abs(vist[den] - naivna[den])))
+        r2_den = float(1 - np.sum((vist[den] - pred[den]) ** 2)
+                       / np.sum((vist[den] - vist[den].mean()) ** 2))
+
+        redovi.append({
+            "fold": i,
+            "трен. часови": len(idx_train),
+            "тест од": str(Xte.index[0].date()),
+            "тест до": str(Xte.index[-1].date()),
+            "MAE": round(mae, 3),
+            "RMSE": round(rmse, 3),
+            "R²": round(r2, 3),
+            "vs наивна": round((1 - mae / mae_naiv) * 100, 1),
+            "MAE ден": round(mae_den, 3),
+            "R² ден": round(r2_den, 3),
+            "vs наивна ден": round((1 - mae_den / mae_naiv_den) * 100, 1),
+        })
+
+        if verbose:
+            print(f"  fold {i}/{n_splits} · тренинг {len(idx_train):>6} ч · "
+                  f"тест {Xte.index[0].date()} → {Xte.index[-1].date()} · "
+                  f"MAE {mae:.3f} · R² {r2:.3f}")
+
+    tabela = pd.DataFrame(redovi)
+    koloni_za_prosek = ["MAE", "RMSE", "R²", "vs наивна",
+                        "MAE ден", "R² ден", "vs наивна ден"]
+    zbirno = {
+        k: {"средно": round(float(tabela[k].mean()), 3),
+            "std": round(float(tabela[k].std()), 3),
+            "min": round(float(tabela[k].min()), 3),
+            "max": round(float(tabela[k].max()), 3)}
+        for k in koloni_za_prosek
+    }
+
+    return {"po_fold": tabela, "zbirno": zbirno}
+
+
 if __name__ == "__main__":
     from podatoci import zemi_gi_site_podatoci
 

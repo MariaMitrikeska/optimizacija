@@ -249,3 +249,178 @@ def preporaka(rezultati: list[dict]) -> dict:
     """
     kandidati = [r for r in rezultati if r["kapacitet_kwh"] > 0]
     return max(kandidati, key=lambda r: r["npv_mkd"])
+
+
+# ══════════════════════════════════════════════════════════════════════
+#  АНАЛИЗА НА ЧУВСТВИТЕЛНОСТ — само за истражување, НЕ се прикажува
+#  во веб апликацијата. Се повикува рачно: python presmetka.py
+# ══════════════════════════════════════════════════════════════════════
+
+SCENARIJA = {
+    "пад −2%/год":      -0.020,
+    "пад −1%/год":      -0.010,
+    "стагнација 0%":     0.000,
+    "основно +2.5%/год": 0.025,
+    "раст +5%/год":      0.050,
+    "раст +8%/год":      0.080,
+}
+
+
+def npv_so_rast(investicija: float, zasteda: float, rast: float,
+                diskont: float | None = None, godini: int | None = None) -> float:
+    """NPV за произволна стапка на раст на цената на струјата.
+
+    Истата формула како во testiraj_site_baterii, но `rast` е параметар
+    наместо да се чита од config. Дозволува и НЕГАТИВЕН раст (поевтинување).
+    """
+    r = config.DISKONT if diskont is None else diskont
+    n = config.ZIVOTEN_VEK if godini is None else godini
+    return sum(zasteda * (1 + rast) ** t / (1 + r) ** t
+               for t in range(1, n + 1)) - investicija
+
+
+def otplata_so_rast(investicija: float, zasteda: float, rast: float,
+                    max_godini: int = 40) -> float:
+    """Отплата за произволна стапка на раст (може и негативна).
+
+    Ако струјата поевтинува, заштедата секоја година е помала — можно е
+    инвестицијата никогаш да не се врати. Тогаш се враќа inf.
+    """
+    if zasteda <= 1:
+        return float("inf")
+    kumulativno = 0.0
+    for t in range(1, max_godini + 1):
+        godisna = zasteda * (1 + rast) ** (t - 1)
+        if kumulativno + godisna >= investicija:
+            return t - 1 + (investicija - kumulativno) / godisna
+        kumulativno += godisna
+    return float("inf")
+
+
+def analiza_scenarija(rezultati: list[dict],
+                      scenarija: dict | None = None) -> pd.DataFrame:
+    """Како се менува препораката ако струјата поскапува ПОИНАКУ?
+
+    ЗОШТО ОВА ПОСТОИ
+    -----------------
+    Основната пресметка претпоставува +2.5% годишно поскапување. Тоа е
+    претпоставка, не факт. Реалноста во Македонија беше нерамномерна —
+    околу +20% во 2022, +7.4% во 2023, а потоа речиси рамно.
+
+    Но цената може и да ПАДНЕ: поевтини обновливи извори, регулаторна
+    одлука, промена на пазарот. Затоа тука се тестираат и негативни стапки.
+
+    ШТО Е ВАЖНО ДА СЕ ВИДИ
+    -----------------------
+    Не колку се менува NPV — тоа е очекувано. Туку дали се менува
+    ПРЕПОРАКАТА, односно кој капацитет победува. Ако истиот капацитет
+    победува во сите сценарија, заклучокот е робустен и не зависи од
+    претпоставката. Тоа е најсилното нешто што може да се тврди.
+
+    Влез: `rezultati` од testiraj_site_baterii()
+    Излез: DataFrame — по еден ред за секое сценарио
+    """
+    scen = SCENARIJA if scenarija is None else scenarija
+    validni = [r for r in rezultati if r["kapacitet_kwh"] > 0]
+    if not validni:
+        raise ValueError("Нема валидни резултати за анализа")
+
+    redovi = []
+    for ime, rast in scen.items():
+        po_baterija = []
+        for r in validni:
+            npv = npv_so_rast(r["cena_mkd"], r["zasteda_godisno"], rast)
+            otp = otplata_so_rast(r["cena_mkd"], r["zasteda_godisno"], rast)
+            po_baterija.append({"kap": r["kapacitet_kwh"], "npv": npv, "otp": otp})
+
+        najdobra = max(po_baterija, key=lambda x: x["npv"])
+        pozitivni = [x for x in po_baterija if x["npv"] > 0]
+
+        redovi.append({
+            "сценарио": ime,
+            "раст %": round(rast * 100, 1),
+            "препорака kWh": najdobra["kap"],
+            "NPV (МКД)": round(najdobra["npv"]),
+            "отплата (год)": (round(najdobra["otp"], 1)
+                              if najdobra["otp"] != float("inf") else None),
+            "колку се исплатат": f"{len(pozitivni)}/{len(po_baterija)}",
+        })
+
+    return pd.DataFrame(redovi)
+
+
+def analiza_diskont(rezultati: list[dict],
+                    stapki: tuple = (0.03, 0.05, 0.08, 0.10)) -> pd.DataFrame:
+    """Истото, но за дисконтната стапка наместо за растот на струјата.
+
+    Повисок дисконт значи дека идните заштеди вредат помалку денес —
+    инвестицијата изгледа помалку привлечна.
+    """
+    validni = [r for r in rezultati if r["kapacitet_kwh"] > 0]
+    redovi = []
+    for d in stapki:
+        po_baterija = [
+            {"kap": r["kapacitet_kwh"],
+             "npv": npv_so_rast(r["cena_mkd"], r["zasteda_godisno"],
+                                config.RAST_NA_STRUJA, diskont=d)}
+            for r in validni
+        ]
+        najdobra = max(po_baterija, key=lambda x: x["npv"])
+        redovi.append({
+            "дисконт %": round(d * 100, 1),
+            "препорака kWh": najdobra["kap"],
+            "NPV (МКД)": round(najdobra["npv"]),
+            "колку се исплатат": f"{sum(1 for x in po_baterija if x['npv'] > 0)}"
+                                 f"/{len(po_baterija)}",
+        })
+    return pd.DataFrame(redovi)
+
+
+if __name__ == "__main__":
+    # ══════════════════════════════════════════════════════════════════
+    #  Анализа на чувствителност — се пушта со:  python presmetka.py
+    #  Ова НЕ влијае на веб апликацијата, само печати во терминал.
+    # ══════════════════════════════════════════════════════════════════
+    from podatoci import zemi_gi_site_podatoci
+
+    GODISEN_KWH = 17793      # домаќинство со сметка ~10.000 ден/месец
+    PV_KWP = 5.0
+
+    print("Вчитувам податоци и пресметувам...\n")
+    df = zemi_gi_site_podatoci(GODISEN_KWH, "struja")
+    blok, vt_cena = marginalen_blok(GODISEN_KWH / 12 * config.VT_UDEL)
+    rez = testiraj_site_baterii(df, GODISEN_KWH, PV_KWP, vt_cena)
+
+    print(f"Домаќинство: {GODISEN_KWH:,} kWh/год · PV {PV_KWP} kWp · "
+          f"маргинален блок ВТ{blok} ({vt_cena} ден)\n")
+
+    print("═" * 70)
+    print("ОСНОВНА ПРЕСМЕТКА")
+    print("═" * 70)
+    osnovni = pd.DataFrame([
+        {"kWh": r["kapacitet_kwh"], "цена": r["cena_mkd"],
+         "заштеда/год": r["zasteda_godisno"], "отплата": r["otplata_godini"],
+         "NPV": r["npv_mkd"]}
+        for r in rez if r["kapacitet_kwh"] > 0
+    ])
+    print(osnovni.to_string(index=False))
+    print(f"\nПрепорака: {preporaka(rez)['kapacitet_kwh']} kWh")
+
+    print("\n" + "═" * 70)
+    print("СЦЕНАРИЈА — што ако струјата НЕ поскапува како што претпоставуваме")
+    print("═" * 70)
+    print(analiza_scenarija(rez).to_string(index=False))
+
+    print("\n" + "═" * 70)
+    print("ЧУВСТВИТЕЛНОСТ НА ДИСКОНТНАТА СТАПКА")
+    print("═" * 70)
+    print(analiza_diskont(rez).to_string(index=False))
+
+    preporaki = set(analiza_scenarija(rez)["препорака kWh"])
+    print("\n" + "─" * 70)
+    if len(preporaki) == 1:
+        print(f"✓ РОБУСНО: истата препорака ({preporaki.pop()} kWh) во СИТЕ сценарија.")
+        print("  Заклучокот не зависи од претпоставката за раст на цената.")
+    else:
+        print(f"⚠ Препораката се менува низ сценаријата: {sorted(preporaki)} kWh")
+        print("  Значи изборот зависи од претпоставката — вреди да се спомене.")
