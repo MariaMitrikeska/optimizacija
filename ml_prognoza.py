@@ -34,7 +34,7 @@ import config
 
 MODEL_PATH = config.DATA / "xgb_model.joblib"
 
-SPLIT_DATUM = "2023-07-01"
+SPLIT_DATUM = "2023-01-01"
 
 
 def napravi_features(df: pd.DataFrame) -> pd.DataFrame:
