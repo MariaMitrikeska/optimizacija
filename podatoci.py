@@ -52,6 +52,8 @@ def zemi_pvgis() -> pd.DataFrame:
         "startyear": 2021, "endyear": 2023,
         "pvcalculation": 1,
         "peakpower": config.PV_KWP,
+        # stavame 5 kako default
+
         "loss": config.PV_LOSS,
         "angle": config.PV_TILT,
         "aspect": config.PV_AZIMUTH,
@@ -66,6 +68,9 @@ def zemi_pvgis() -> pd.DataFrame:
     df["time"] = df["time"].dt.floor("h")
     df = df.set_index("time").sort_index()
     df = df.rename(columns={"P": "pv_power_w", "T2m": "temp_air", "G(i)": "ghi"})
+    #колку струја произведува системот во тој час, изразено во вати.
+
+
     df["pv_power_kw"] = df["pv_power_w"] / 1000.0
 
     df.to_csv(PVGIS_CSV)

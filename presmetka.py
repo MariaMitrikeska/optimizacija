@@ -156,6 +156,11 @@ def testiraj_site_baterii(
     godini = df.index.year.nunique()
     load_skala = godisen_kwh / (df["load_kwh"].sum() / godini)
     pv_skala = pv_kwp / config.PV_KWP
+    # на пр. 8 / 5 = 1.6
+    # pv_kwp е тоа што корисникот го внел во формата.
+
+
+
 
     profil_tezini = {}
     for sezona, start in SEZONSKI_NEDELI.items():
@@ -177,6 +182,9 @@ def testiraj_site_baterii(
             w = df.loc[s: s + pd.Timedelta(hours=167)]
             load = w["load_kwh"] * load_skala * korekcija[sezona]
             pv = w["pv_power_kw"] * pv_skala
+            #w е една сезонска недела. Целата колона се множи одеднаш.
+
+
             ceni = ceni_po_cas(w.index, vt_cena, rezim)
             if kapacitet == 0:
                 r = bez_baterija(load, pv, ceni, config.FEED_IN)
