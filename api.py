@@ -61,12 +61,10 @@ def ceni():
     """
     return jsonify({
         "baterii": config.BATERII,
-        "baterii_biznis": config.BATERII_BIZNIS,
         "baterii_linkovi": config.BATERII_LINKOVI,
         "baterii_modeli": config.BATERII_MODELI,
         "katalog_url": config.KATALOG_URL,
         "pv_ceni_eur": config.PV_CENI_EUR,
-        "pv_ceni_biznis_eur": config.PV_CENI_BIZNIS_EUR,
         "pv_prinos": config.PV_PRINOS_KWH_PO_KWP,
         "pv_max_kwp": config.PV_MAX_KWP_DOMAKINSTVO,
         "invertor_max_kw": config.INVERTOR_MAX_KW,
@@ -77,8 +75,6 @@ def ceni():
             "mrezarina": config.MREZARINA,
             "feed_in": config.FEED_IN,
             "vt_udel": config.VT_UDEL,
-            "biznis_cena": config.BIZNIS_CENA,
-            "biznis_mrezarina": config.BIZNIS_MREZARINA,
         },
     })
 
@@ -101,40 +97,27 @@ def sizing():
     smetki = p.get("smetki") or {}
     pv_kwp = float(p.get("pv", 5.0))
 
-    rezim = "biznis" if p.get("mode") == "business" else "domakinstvo"
-
     ima_smetki = any(v for v in smetki.values() if v)
 
-    if rezim == "biznis":
-        cena_po_kwh = config.BIZNIS_CENA + config.BIZNIS_MREZARINA
-        if ima_smetki:
-            mesecni = [float(v) / cena_po_kwh for v in smetki.values() if v]
-            prosek = sum(mesecni) / len(mesecni)
-            godisen_kwh = prosek * 12
-            tezini = None
-        else:
-            godisen_kwh = float(p.get("load", 50000))
-            tezini = None
-        blok, vt_cena = 0, config.BIZNIS_CENA
-    elif ima_smetki:
+    if ima_smetki:
         godisen_kwh, tezini, blok, vt_cena = od_4_smetki(smetki)
     else:
         godisen_kwh = float(p.get("load", 10000))
         tezini = None
-        blok, vt_cena = marginalen_blok(godisen_kwh / 12 * 0.5)
+        blok, vt_cena = marginalen_blok(godisen_kwh / 12 * config.VT_UDEL)
 
     if p.get("tariff_high") and not ima_smetki:
         vt_cena = float(p["tariff_high"])
 
-    katalog = config.BATERII_BIZNIS if rezim == "biznis" else config.BATERII
+    katalog = config.BATERII
     caps = [c for c in (p.get("caps") or list(katalog.keys())) if c and c > 0]
 
-    log.info("Барање [%s]: %s kWh/год · %s · %s kWp · цена %.4f",
-             rezim, round(godisen_kwh), greenje, pv_kwp, vt_cena)
+    log.info("Барање: %s kWh/год · %s · %s kWp · цена %.4f",
+             round(godisen_kwh), greenje, pv_kwp, vt_cena)
 
     df = PODATOCI[greenje]
     rezultati = testiraj_site_baterii(df, godisen_kwh, pv_kwp, vt_cena,
-                                       tezini, caps, rezim)
+                                       tezini, caps)
     najdobra = preporaka(rezultati)
 
     rows = [{
@@ -169,9 +152,9 @@ def sizing():
             "load": round(godisen_kwh), "pv": pv_kwp,
             "price": 18941,
             "tariff_high": vt_cena,
-            "tariff_low": config.BIZNIS_CENA if rezim == "biznis" else config.NT_CENA,
+            "tariff_low": config.NT_CENA,
             "feed_in": config.FEED_IN, "caps": [0] + caps,
-            "greenje": greenje, "blok": blok, "rezim": rezim,
+            "greenje": greenje, "blok": blok,
         },
         "rows": rows,
         "recommendations": recommendations,

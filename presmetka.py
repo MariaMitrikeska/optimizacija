@@ -33,26 +33,15 @@ SEZONSKI_NEDELI = {
 }
 
 
-def ceni_po_cas(index: pd.DatetimeIndex, vt_cena: float,
-                rezim: str = "domakinstvo") -> pd.Series:
+def ceni_po_cas(index: pd.DatetimeIndex, vt_cena: float) -> pd.Series:
     """За секој час: колку чини 1 kWh од EVN (тарифа + мрежарина).
 
-    ДВА СОСЕМА РАЗЛИЧНИ РЕЖИМИ:
+    ДОМАЌИНСТВО — ДВЕ тарифи:
+      ВТ (скапо):  07-13 и 15-22, понеделник-сабота
+      НТ (ефтино): ноќе 22-07, попладне 13-15, цела недела
 
-    1) ДОМАЌИНСТВО — ДВЕ тарифи:
-         ВТ (скапо): 07-13 и 15-22, понеделник-сабота
-         НТ (ефтино): ноќе 22-07, попладне 13-15, цела недела
-       → батеријата заработува и преку арбитража (полни ефтино, празни скапо)
-
-    2) ФИРМА („мали потрошувачи") — ЕДНА рамна тарифа:
-         иста цена 24 часа, секој ден, без блокови
-       → нема арбитража; батеријата заработува само преку само-потрошувачка
-         на сопственото сонце (но цената е ~18 ден/kWh — доволно вредно)
+    → батеријата заработува и преку арбитража (полни ефтино, празни скапо)
     """
-    if rezim == "biznis":
-        cena = np.full(len(index), config.BIZNIS_CENA + config.BIZNIS_MREZARINA)
-        return pd.Series(cena, index=index)
-
     local = index.tz_convert(config.TIMEZONE)
     vt = np.isin(local.hour, config.VT_CASOVI) & (local.dayofweek < 6)
     cena = np.where(vt, vt_cena, config.NT_CENA) + config.MREZARINA
@@ -62,7 +51,8 @@ def ceni_po_cas(index: pd.DatetimeIndex, vt_cena: float,
 def smetka_vo_kwh(mesecna_smetka: float) -> float:
     """Инверзна пресметка: од месечна сметка (МКД) → месечни kWh.
 
-    Сметката се состои од: ВТ блокови (за ~50% од kWh) + НТ (50%) + мрежарина.
+    Сметката се состои од: ВТ блокови + НТ + мрежарина.
+    Поделбата ВТ/НТ е config.VT_UDEL (измерена од профилот, не 50/50).
     Бараме kWh со бисекција (пробуваме сè додека не се совпадне).
     """
     def kolku_cini(m_kwh):
@@ -95,12 +85,12 @@ def marginalen_blok(mesecen_vt_kwh: float) -> tuple[int, float]:
     Пример: 800 kWh месечно во ВТ → последните kWh се во Блок 3 (8.4573).
     Батеријата ГИ ЗАМЕНУВА токму тие најскапи kWh!
     """
-    granici = [(210, 1), (630, 2), (1050, 3), (float("inf"), 4)]
-    ceni = {1: 5.0502, 2: 6.3348, 3: 8.4573, 4: 20.83}
-    for granica, blok in granici:
-        if mesecen_vt_kwh <= granica:
-            return blok, ceni[blok]
-    return 4, ceni[4]
+    for blok, (granica, cena) in enumerate(config.VT_BLOKOVI, start=1):
+        g = granica if granica is not None else float("inf")
+        if mesecen_vt_kwh <= g:
+            return blok, cena
+    # fallback: последниот блок (не би требало да се случи)
+    return len(config.VT_BLOKOVI), config.VT_BLOKOVI[-1][1]
 
 
 def od_4_smetki(smetki: dict) -> tuple[float, dict, int, float]:
@@ -143,14 +133,13 @@ def testiraj_site_baterii(
     vt_cena: float,
     tezini: dict | None = None,
     kapaciteti: list | None = None,
-    rezim: str = "domakinstvo",
 ) -> list[dict]:
     """За секоја батерија: LP на 4 сезонски недели → годишна заштеда → економија.
 
     Враќа листа од редови: капацитет, цена, заштеда, отплата, NPV,
     само-потрошувачка (% од PV енергијата искористена дома).
     """
-    katalog = config.BATERII_BIZNIS if rezim == "biznis" else config.BATERII
+    katalog = config.BATERII
     kapaciteti = kapaciteti or list(katalog.keys())
 
     godini = df.index.year.nunique()
@@ -185,7 +174,7 @@ def testiraj_site_baterii(
             #w е една сезонска недела. Целата колона се множи одеднаш.
 
 
-            ceni = ceni_po_cas(w.index, vt_cena, rezim)
+            ceni = ceni_po_cas(w.index, vt_cena)
             if kapacitet == 0:
                 r = bez_baterija(load, pv, ceni, config.FEED_IN)
             else:

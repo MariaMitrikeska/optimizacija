@@ -34,17 +34,6 @@ FEED_IN = 1.50
 
 VT_UDEL = 0.571
 
-BIZNIS_CENA = 17.2833
-BIZNIS_MREZARINA = 0.7167
-
-BATERII_BIZNIS = {
-    20:  350510,
-    40:  701026,
-    60:  1051540,
-    80:  1402052,
-    120: 2103078,
-}
-
 VT_CASOVI = list(range(7, 13)) + list(range(15, 22))
 
 BATERII = {
@@ -95,13 +84,6 @@ PV_CENI_EUR = {
 
 PV_MAX_KWP_DOMAKINSTVO = 12.0
 INVERTOR_MAX_KW = 10.0
-
-PV_CENI_BIZNIS_EUR = {
-    20:    11800,
-    30:    17100,
-    50:    27500,
-    100:   53000,
-}
 
 PV_PRINOS_KWH_PO_KWP = 1100
 

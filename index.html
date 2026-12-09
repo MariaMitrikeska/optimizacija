@@ -213,12 +213,7 @@
   <aside>
     <h2>⚙︎ Параметри</h2>
 
-    <!-- Режим: Домаќинство / Бизнис -->
-    <div style="display:flex; gap:6px; margin-bottom:16px;">
-      <button type="button" id="mode-home" class="mode-tab active" style="flex:1; padding:10px 6px; font-size:13px; font-family:inherit; background:var(--accent); color:var(--bg); border:1px solid var(--accent); border-radius:8px; cursor:pointer; font-weight:700;">🏠 Домаќинство</button>
-      <button type="button" id="mode-business" class="mode-tab" style="flex:1; padding:10px 6px; font-size:13px; font-family:inherit; background:rgba(255,255,255,0.04); color:var(--ink); border:1px solid var(--border); border-radius:8px; cursor:pointer;">🏢 Бизнис</button>
-    </div>
-    <div class="hint" id="mode-hint" style="margin:-8px 0 14px;">Блок тарифи ВТ/НТ · EVN Хоме 2026</div>
+    <div class="hint" style="margin:0 0 14px;">Блок тарифи ВТ/НТ · EVN Хоме 2026</div>
 
     <div class="presets">
       <button class="preset-btn" data-preset="small">~6.000 МКД</button>
@@ -567,15 +562,6 @@ async function vcitajCeniOdServer() {
         BATTERY_BRANDS.felicity.prices[Number(kwh)] = cena;
       }
     }
-    // Батерии — бизнис
-    if (c.baterii_biznis) {
-      for (const k of Object.keys(BUSINESS_BATTERY_PRICES_MKD)) {
-        delete BUSINESS_BATTERY_PRICES_MKD[k];
-      }
-      for (const [kwh, cena] of Object.entries(c.baterii_biznis)) {
-        BUSINESS_BATTERY_PRICES_MKD[Number(kwh)] = cena;
-      }
-    }
     // Имиња на моделите
     if (c.baterii_modeli) {
       BATTERY_BRANDS.felicity.models = {};
@@ -598,12 +584,6 @@ async function vcitajCeniOdServer() {
         PV_PRESET_PRICES_EUR[Number(kwp)] = eur;
       }
     }
-    if (c.pv_ceni_biznis_eur) {
-      for (const k of Object.keys(BUSINESS_PV_PRICES_EUR)) delete BUSINESS_PV_PRICES_EUR[k];
-      for (const [kwp, eur] of Object.entries(c.pv_ceni_biznis_eur)) {
-        BUSINESS_PV_PRICES_EUR[Number(kwp)] = eur;
-      }
-    }
     // Законски лимити (Македонија)
     if (c.pv_max_kwp) PV_MAX_KWP = c.pv_max_kwp;
     if (c.invertor_max_kw) INVERTOR_MAX_KW = c.invertor_max_kw;
@@ -615,7 +595,7 @@ async function vcitajCeniOdServer() {
   }
 }
 
-// Preset-и по МЕСЕЧНА СМЕТКА (целна група на фирмата: 10-12.000 МКД)
+// Preset-и по МЕСЕЧНА СМЕТКА (типични домаќинства: 6-12.000 МКД)
 const PRESETS = {
   small: {bill:6000,  pv:7},
   avg:   {bill:10000, pv:10},
@@ -721,40 +701,13 @@ const BATTERY_BRANDS = {
 // Тековно избран бренд (се менува преку dropdown во формата)
 let selectedBrand = 'felicity';
 
-// ===== РЕЖИМ: Домаќинство vs Бизнис =====
-// Бизнис = „мали потрошувачи" на универзален снабдувач (EVN Хоме 2026):
-//   FLAT тарифа 17.2833 ден/kWh (нема ВТ/НТ!) + мрежарина LV1.2 = 0.7167
-//   → вредноста на батеријата кај фирми е МАКСИМИЗАЦИЈА НА САМО-ПОТРОШУВАЧКА
-//     (секој kWh од батерија заменува увоз од ~18 ден!)
-let appMode = 'home';  // 'home' | 'business'
-
-const BUSINESS_TARIFF = { high: 17.2833, low: 17.2833, feedIn: 1.50 };
-
-// Felicity stack-ови за бизниси (реални цени на модули, akumulatori.mk)
-const BUSINESS_BATTERY_PRICES_MKD = {
-  20:  350510,
-  40:  701026,
-  60:  1051540,
-  80:  1402052,
-  120: 2103078,
-};
-
-// Комерцијални PV цени (€, турнкеy ~530-590 €/kWp)
-const BUSINESS_PV_PRICES_EUR = {
-  20:  11800,
-  30:  17100,
-  50:  27500,
-  100: 53000,
-};
-
 function getBrandPrices() {
-  if (appMode === 'business') return BUSINESS_BATTERY_PRICES_MKD;
   return BATTERY_BRANDS[selectedBrand].prices;
 }
 
 // Пресметај цена за било кој kWp (linear interp / extrapolация од preset-ите)
 function pvPriceForKwp(kwp) {
-  const TABLE = appMode === 'business' ? BUSINESS_PV_PRICES_EUR : PV_PRESET_PRICES_EUR;
+  const TABLE = PV_PRESET_PRICES_EUR;
   if (TABLE[kwp]) return TABLE[kwp];
   const PV_PRESET_PRICES_EUR_ACTIVE = TABLE;
   if (PV_PRESET_PRICES_EUR_ACTIVE[kwp]) return PV_PRESET_PRICES_EUR_ACTIVE[kwp];
@@ -845,7 +798,7 @@ function recomputePvRecommendation() {
 
   // ⚖️ ЗАКОНСКИ ЛИМИТ (Македонија): домаќинство смее максимум 12 kWp панели
   // и инвертор до 10 kW. Ако пресметката бара повеќе → ограничи.
-  const ogranicen = (appMode !== 'business') && (roundedKwp > PV_MAX_KWP);
+  const ogranicen = roundedKwp > PV_MAX_KWP;
   if (ogranicen) roundedKwp = PV_MAX_KWP;
 
   const priceEur = pvPriceForKwp(roundedKwp);
@@ -916,7 +869,7 @@ document.getElementById('load').addEventListener('input', () => {
 // ⚖️ Валидација: домаќинство не смее да внесе PV над законскиот лимит
 document.getElementById('pv').addEventListener('change', (e) => {
   const v = parseFloat(e.target.value) || 0;
-  if (appMode !== 'business' && v > PV_MAX_KWP) {
+  if (v > PV_MAX_KWP) {
     e.target.value = PV_MAX_KWP;
     const hint = document.querySelector('#pv-have-block .hint');
     if (hint) {
@@ -960,17 +913,6 @@ function marginalBlock(monthlyVtKwh) {
 
 function recalcFromBill(bill) {
   if (!bill || bill <= 0) return;
-  if (appMode === 'business') {
-    // Бизнис: FLAT тарифа (17.2833 + 0.7167 мрежарина) → проста инверзија.
-    // Нема блокови, нема ВТ/НТ — иста цена за сите часови.
-    const cenaPoKwh = 17.2833 + 0.7167;
-    const annualKwh = Math.round(bill / cenaPoKwh * 12 / 500) * 500;
-    document.getElementById('load').value = annualKwh;
-    document.getElementById('bill-hint').innerHTML =
-      `≈ <b>${annualKwh.toLocaleString('mk-MK')} kWh/год</b> · ` +
-      `<b style="color:var(--accent);">FLAT ${cenaPoKwh.toFixed(2)} МКД/kWh</b> — без блокови, без ВТ/НТ`;
-    return;
-  }
   // Бисекција: најди месечен kWh чија сметка = bill
   let lo = 50, hi = 10000;
   for (let i = 0; i < 50; i++) {
@@ -1109,7 +1051,6 @@ async function runSizing() {
   const payload = {
     load: parseFloat(document.getElementById('load').value),
     pv: parseFloat(document.getElementById('pv').value),
-    mode: appMode,                                        // 'home' | 'business'
     greenje: document.getElementById('greenje').value,   // тип на греење
     smetki: smetki,                                       // 4 сезонски сметки
     price: avgPricePerKwh,  // placeholder — ќе биде override-ан во frontend
@@ -1528,124 +1469,9 @@ document.getElementById('battery-brand').addEventListener('change', (e) => {
   }
 });
 
-// ===== РЕЖИМ ТОГГЛЕ: Домаќинство ↔ Бизнис =====
-const HOME_DEFAULTS = {
-  bill: 10000, load: 10000, pv: 10,
-  tariffHigh: 6.3348, tariffLow: 2.2493,
-  pvButtons: [3, 5, 7, 10, 12],
-  // Preset копчиња по МЕСЕЧНА СМЕТКА (целна група: 10-12.000 МКД)
-  presets: [
-    { id: 'small', label: '~6.000 МКД', bill: 6000,  pv: 7  },
-    { id: 'avg',   label: '~10.000 МКД', bill: 10000, pv: 10 },
-    { id: 'large', label: '~12.000 МКД', bill: 12000, pv: 12 },
-  ],
-  loadHint: 'Просечно семејство со клима + бојлер: ~10,000 kWh/год',
-  modeHint: 'Блок тарифи ВТ/НТ · EVN Хоме 2026',
-  billHint: 'Внеси ја сметката → автоматски пресметуваме kWh и тарифен блок',
-};
-const BUSINESS_DEFAULTS = {
-  bill: 75000, load: 50000, pv: 30,
-  tariffHigh: 17.2833, tariffLow: 17.2833,
-  pvButtons: [20, 30, 50, 100],
-  // Фирмите плаќаат ~18 МКД/kWh → сметките се многукратно повисоки
-  presets: [
-    { id: 'small', label: '~30.000 МКД', bill: 30000,  pv: 20  },  // ~20.000 kWh/год
-    { id: 'avg',   label: '~75.000 МКД', bill: 75000,  pv: 30  },  // ~50.000 kWh/год
-    { id: 'large', label: '~150.000 МКД', bill: 150000, pv: 60 },  // ~100.000 kWh/год
-  ],
-  loadHint: 'Мал бизнис / погон / фарма: 20.000-150.000 kWh/год',
-  modeHint: 'FLAT 17.2833 ден/kWh — „мали потрошувачи" EVN Хоме 2026 · нема ВТ/НТ',
-  billHint: 'Внеси ја месечната сметка на фирмата → автоматски пресметуваме kWh',
-};
-
-function applyMode(mode) {
-  appMode = mode;
-  const d = mode === 'business' ? BUSINESS_DEFAULTS : HOME_DEFAULTS;
-  const homeBtn = document.getElementById('mode-home');
-  const busBtn = document.getElementById('mode-business');
-  const activeStyle = (btn, on) => {
-    btn.style.background = on ? 'var(--accent)' : 'rgba(255,255,255,0.04)';
-    btn.style.color = on ? 'var(--bg)' : 'var(--ink)';
-    btn.style.borderColor = on ? 'var(--accent)' : 'var(--border)';
-    btn.style.fontWeight = on ? '700' : '400';
-  };
-  activeStyle(homeBtn, mode === 'home');
-  activeStyle(busBtn, mode === 'business');
-
-  // --- Полиња ---
-  document.getElementById('pv').value = d.pv;
-  document.getElementById('tariff_high').value = d.tariffHigh;
-  document.getElementById('tariff_low').value = d.tariffLow;
-  document.getElementById('load-hint').textContent = d.loadHint;
-  document.getElementById('mode-hint').textContent = d.modeHint;
-
-  // --- Preset копчиња за сметка (различни износи по режим) ---
-  const presetBtns = document.querySelectorAll('.preset-btn');
-  presetBtns.forEach((b, i) => {
-    const p = d.presets[i];
-    if (p) {
-      b.dataset.preset = p.id;
-      b.textContent = p.label;
-      b.style.display = '';
-    } else {
-      b.style.display = 'none';
-    }
-  });
-  // Ажурирај го PRESETS објектот што го користи click handler-от
-  d.presets.forEach(p => { PRESETS[p.id] = { bill: p.bill, pv: p.pv }; });
-
-  // --- Постави ја сметката и пресметај kWh ---
-  document.getElementById('bill').value = d.bill;
-  document.getElementById('bill').placeholder = 'нпр. ' + d.bill;
-  recalcFromBill(d.bill);
-
-  // --- 4-те сезонски сметки: САМО за домаќинства ---
-  // Фирмите имаат рамна тарифа цела година — сезонската поделба нема ефект
-  // врз тарифата, па формата само би збунувала.
-  const smetkiBlok = document.getElementById('smetka-mart').closest('details');
-  if (smetkiBlok) {
-    smetkiBlok.style.display = (mode === 'business') ? 'none' : '';
-    if (mode === 'business') {
-      smetkiBlok.open = false;
-      ['mart', 'juni', 'septemvri', 'dekemvri'].forEach(m => {
-        document.getElementById('smetka-' + m).value = '';
-      });
-    }
-  }
-
-  // --- Греење: само за домаќинства (фирмите имаат друг профил) ---
-  const greenjeField = document.getElementById('greenje').closest('.field');
-  if (greenjeField) greenjeField.style.display = (mode === 'business') ? 'none' : '';
-
-  // --- PV preset копчиња — релабелирање ---
-  document.querySelectorAll('.pv-size-btn').forEach((b, i) => {
-    if (b.dataset.kwp === 'custom') return;
-    if (i < d.pvButtons.length) {
-      b.dataset.kwp = d.pvButtons[i];
-      b.textContent = d.pvButtons[i] + ' kWp';
-      b.style.display = '';
-    } else {
-      b.style.display = 'none';
-    }
-  });
-
-  // --- Бренд dropdown — заклучен во бизнис режим (фиксно Felicity stacks) ---
-  const brandHint = document.getElementById('brand-hint');
-  if (mode === 'business') {
-    document.getElementById('battery-brand').disabled = true;
-    brandHint.textContent = 'Бизнис: Felicity stack-ови 20-120 kWh (реални цени akumulatori.mk)';
-  } else {
-    document.getElementById('battery-brand').disabled = false;
-    brandHint.textContent = 'Цени од akumulatori.mk · LiFePO4 48V · 6000+ циклуси · гаранција до 10 год.';
-  }
-  updatePvHavePrice();
-}
-
 // При отворање на страницата: земи ги цените од config.py (преку /api/ceni)
 vcitajCeniOdServer();
 
-document.getElementById('mode-home').addEventListener('click', () => applyMode('home'));
-document.getElementById('mode-business').addEventListener('click', () => applyMode('business'));
 </script>
 
 </body>
