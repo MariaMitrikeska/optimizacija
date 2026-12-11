@@ -27,3 +27,8 @@ data/xgb_model.joblib
 
 # Излезни фајлови
 *.pdf
+
+# Привремени фајлови од Office
+~$*
+Untitled.ipynb
+*.pages
