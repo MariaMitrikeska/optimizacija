@@ -1,28 +1,19 @@
-# ══════════════════════════════════════════════════════════════
-#  ИНСТАЛАЦИЈА:  pip install -r requirements.txt
-# ══════════════════════════════════════════════════════════════
+# Веб
+flask
+flask-cors
 
-# --- Основни: работа со податоци ---
-numpy>=1.24
-pandas>=2.0
-requests>=2.31
+# Податоци
+pandas
+numpy
+openpyxl
+requests
 
-# --- Машинско учење (ml_prognoza.py + ml_prognoza.ipynb) ---
-xgboost>=2.0
-scikit-learn>=1.3      # ⚠ ЗАДОЛЖИТЕЛНО — xgboost не работи без него!
-joblib>=1.3
+# Оптимизација
+pulp
 
-# --- Графикони (само за notebook-от) ---
-matplotlib>=3.7
-seaborn>=0.13
-
-# --- Оптимизација (lp_optimizacija.py) ---
-pulp>=2.7
-
-# --- Веб сервер (api.py) ---
-flask>=3.0
-flask-cors>=4.0
-
-# --- Jupyter notebook ---
-jupyter>=1.0
-ipykernel>=6.25
+# Машинско учење (за ml_prognoza.py и notebook-от)
+scikit-learn
+xgboost
+joblib
+matplotlib
+seaborn

@@ -1,12 +1,11 @@
-# Виртуелна околина — секој си прави своја
+# Виртуелна околина
 .venv/
 venv/
 env/
 
-# Python cache
+# Python
 __pycache__/
 *.py[cod]
-*.egg-info/
 
 # Jupyter
 .ipynb_checkpoints/
@@ -14,21 +13,12 @@ __pycache__/
 # IDE
 .idea/
 .vscode/
-*.iml
 
 # macOS
 .DS_Store
 
-# Anaconda
-anaconda_projects/
-
-# Трениран модел (се генерира со: python ml_prognoza.py)
-data/xgb_model.joblib
-
-# Излезни фајлови
-*.pdf
-
 # Привремени фајлови од Office
 ~$*
-Untitled.ipynb
-*.pages
+
+# Трениран модел и симнати податоци — се прават со кодот
+data/xgb_model.joblib

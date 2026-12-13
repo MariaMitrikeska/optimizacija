@@ -24,9 +24,14 @@ from pathlib import Path
 from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
 
+import pandas as pd
+
 import config
+import korisnicki_profil
+import lp_blokovi
+import podatoci
 from podatoci import zemi_gi_site_podatoci
-from presmetka import od_4_smetki, testiraj_site_baterii, preporaka, smetka_vo_kwh, marginalen_blok
+from lp_blokovi import smetka_vo_kwh
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("api")
@@ -35,9 +40,27 @@ ROOT = Path(__file__).parent
 app = Flask(__name__, static_folder=str(ROOT), static_url_path="")
 CORS(app)
 
-log.info("Вчитувам податоци (PVGIS + load профили)...")
-PODATOCI = {g: zemi_gi_site_podatoci(10000, g) for g in ("struja", "toplinska", "drva")}
-log.info("Готово: %d редови по профил", len(PODATOCI["struja"]))
+log.info("Вчитувам PVGIS и ЕВН облици...")
+_SITE = zemi_gi_site_podatoci(10000, "struja")
+
+# Се користи ЕДНА сончева година, не сите четири.
+#
+# Две причини. Прво, тарифните блокови се месечни прагови — LP-то
+# решава по еден проблем за секој пресметковен месец, па четири
+# години значат 48 проблеми по капацитет наместо 12. Второ, резултатот
+# и онака се изразува по година, па втората и третата ништо не додаваат.
+#
+# Се зема годината со најмногу часови: поместувањето од UTC во локално
+# време фрла по еден час во соседните години.
+_lok = _SITE.index.tz_convert(config.TIMEZONE)
+_najpolna = int(pd.Series(_lok.year).value_counts().idxmax())
+BAZA = _SITE[_lok.year == _najpolna]
+INDEX = BAZA.index
+GODINI = 1
+log.info("Готово: сончева година %d · %d часа", _najpolna, len(BAZA))
+
+# Привремени качени фајлови живеат само колку трае барањето
+import tempfile
 
 
 @app.route("/")
@@ -61,9 +84,7 @@ def ceni():
     """
     return jsonify({
         "baterii": config.BATERII,
-        "baterii_linkovi": config.BATERII_LINKOVI,
         "baterii_modeli": config.BATERII_MODELI,
-        "katalog_url": config.KATALOG_URL,
         "pv_ceni_eur": config.PV_CENI_EUR,
         "pv_prinos": config.PV_PRINOS_KWH_PO_KWP,
         "pv_max_kwp": config.PV_MAX_KWP_DOMAKINSTVO,
@@ -79,87 +100,240 @@ def ceni():
     })
 
 
+@app.route("/api/paket")
+def paket():
+    """Разложена цена на цел систем — секоја ставка одделно.
+
+    Параметри: kwp, kapacitet, krov, ima_invertor
+
+    Ова е ОДВОЕНО од пресметката за батеријата. Батеријата се
+    димензионира прва и сама; пакетот е само список што би требало
+    да се купи ако корисникот сака и панели.
+    """
+    import ceni
+
+    try:
+        kwp = float(request.args.get("kwp") or 0)
+        kap = float(request.args.get("kapacitet") or 0)
+    except ValueError:
+        return jsonify({"greska": "kwp и kapacitet мора да се броеви"}), 400
+
+    krov = request.args.get("krov") or config.KONSTRUKCIJA_PODRAZBIRANA
+    ima_inv = str(request.args.get("ima_invertor", "")).lower() in ("1", "true", "da")
+
+    try:
+        r = ceni.presmetaj_cena(kwp, kap, krov, ima_inv)
+    except ValueError as e:
+        return jsonify({"greska": str(e)}), 400
+
+    r["godisno_proizvodstvo_kwh"] = round(
+        float((BAZA["pv_power_kw"] * (r["kwp"] / config.PV_KWP)).sum())
+    )
+    r["moduli"] = ceni.moduli_za_kapacitet(kap) if kap > 0 else []
+    r["krov"] = krov
+    return jsonify(r)
+
+
+@app.route("/api/profil", methods=["POST"])
+def profil():
+    """Качи часовен профил од ЕВН и добиј опис.
+
+    Корисникот прво гледа што препознала алатката — колку kWh, во која
+    група паѓа, дали веќе има панели. Дури потоа пресметува.
+    """
+    if "fajl" not in request.files:
+        return jsonify({"greska": "Нема качена датотека"}), 400
+
+    f = request.files["fajl"]
+    nastavka = Path(f.filename or "profil.xlsx").suffix or ".xlsx"
+    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=nastavka)
+    f.save(tmp.name)
+
+    try:
+        red = korisnicki_profil.procitaj(tmp.name)
+        izvestaj = korisnicki_profil.opisi(red)
+        PROFILI[_kluc(f)] = red
+    except Exception as e:  # noqa: BLE001
+        log.exception("Неуспешно читање на качениот профил")
+        return jsonify({
+            "greska": "Датотеката не е во очекуваниот ЕВН формат",
+            "detali": str(e)[:300],
+        }), 400
+    finally:
+        Path(tmp.name).unlink(missing_ok=True)
+
+    po_mesec = red.groupby(red.index.month).sum().round(0)
+    izvestaj["po_mesec"] = {int(k): int(v) for k, v in po_mesec.items()}
+    izvestaj["kluc"] = _kluc(f)
+    return jsonify(izvestaj)
+
+
+def _kluc(f) -> str:
+    """Клуч под кој се памети качениот профил меѓу двете барања."""
+    return f"{f.filename}"
+
+
+# Качените профили се држат во меморија меѓу /api/profil и /api/sizing.
+# Нема база — алатката работи локално, за едно лице.
+PROFILI: dict[str, object] = {}
+
+
+def _profil_za_baranje(p: dict) -> tuple[object, dict]:
+    """Направи го часовниот профил според тоа што внел корисникот."""
+    kluc = p.get("profil_kluc")
+    if kluc and kluc in PROFILI:
+        red = PROFILI[kluc]
+        izvestaj = korisnicki_profil.opisi(red)
+        izvestaj["izvor"] = "качен профил од ЕВН"
+        return korisnicki_profil.poramni(red, INDEX), izvestaj
+
+    smetki = p.get("smetki") or {}
+    greenje = p.get("greenje", "struja")
+
+    if sum(1 for v in smetki.values() if v) >= 4:
+        profil, izvestaj = podatoci.profil_od_4_smetki(INDEX, smetki, greenje)
+        izvestaj["izvor"] = "четири сезонски сметки"
+        return profil, izvestaj
+
+    # Нема ни профил ни четири сметки: само годишна потрошувачка.
+    # Обликот доаѓа од групата што одговара на греењето.
+    godisen = float(p.get("load") or 10000)
+    if sum(1 for v in smetki.values() if v):
+        # делумни сметки: собери ги и прошири ги на година
+        poznati = {k: v for k, v in smetki.items() if v}
+        mesecni = sum(smetka_vo_kwh(float(v)) for v in poznati.values())
+        godisen = mesecni / len(poznati) * 12
+
+    profil = podatoci.napravi_load_profil(INDEX, None, godisen, greenje)
+    return profil, {
+        "izvor": "годишна потрошувачка",
+        "grupa": podatoci.GREENJE_OBLIK[greenje][0],
+        "kwh_godisno": round(godisen),
+        "sigurnost": "груба · нема сезонски сметки",
+    }
+
+
 @app.route("/api/sizing", methods=["POST"])
 def sizing():
-    """ГЛАВНАТА ПРЕСМЕТКА — прима параметри, враќа препорака.
+    """Главната пресметка.
 
-    Влез (JSON):
-      greenje:  "struja" | "toplinska" | "drva"
-      smetki:   {"mart": 5000, "juni": 3000, "septemvri": 3500, "dekemvri": 9000}
-                (може и само една — останатите празни)
-      load:     годишна kWh (се користи АКО нема сметки)
-      pv:       kWp на соларниот систем
+    Три можни влеза за потрошувачката, по ред на точност:
+      1. качен часовен профил од ЕВН
+      2. четири сезонски сметки + тип греење
+      3. само годишна потрошувачка
 
-    Излез (JSON): за секоја батерија — заштеда, отплата, NPV + препорака
+    Батеријата се оценува со ТОЧНО моделирана прогресивна тарифа:
+    блоковите се променливи во LP-то, вишокот вреди нула, и заштедата
+    доаѓа од избегнато влегување во поскап блок.
     """
     p = request.get_json(force=True) or {}
-    greenje = p.get("greenje", "struja")
-    smetki = p.get("smetki") or {}
-    pv_kwp = float(p.get("pv", 5.0))
 
-    ima_smetki = any(v for v in smetki.values() if v)
+    pv_kwp = float(p.get("pv") or 0.0)
+    caps = [c for c in (p.get("caps") or list(config.BATERII)) if c and c > 0]
+    cena_izvoz = float(p.get("feed_in") or 0.0)
 
-    if ima_smetki:
-        godisen_kwh, tezini, blok, vt_cena = od_4_smetki(smetki)
+    try:
+        profil, izv = _profil_za_baranje(p)
+    except ValueError as e:
+        return jsonify({"greska": str(e)}), 400
+
+    # Панелите: PVGIS за Скопје, скалирани на внесената моќност.
+    # Ако качениот профил е НЕТО (куќа што веќе има панели),
+    # производството е веќе одземено — не се моделира повторно.
+    if izv.get("ima_paneli"):
+        pv = BAZA["pv_power_kw"] * 0.0
+        izv["napomena"] = (
+            "Качениот профил е нето — производството на твоите панели е "
+            "веќе одземено од мерењето. Не го моделирам повторно."
+        )
     else:
-        godisen_kwh = float(p.get("load", 10000))
-        tezini = None
-        blok, vt_cena = marginalen_blok(godisen_kwh / 12 * config.VT_UDEL)
+        pv = BAZA["pv_power_kw"] * (pv_kwp / config.PV_KWP)
 
-    if p.get("tariff_high") and not ima_smetki:
-        vt_cena = float(p["tariff_high"])
+    log.info("Барање: %s · %s kWh/год · %s kWp · батерии %s",
+             izv.get("izvor"), izv.get("kwh_godisno"), pv_kwp, caps)
 
-    katalog = config.BATERII
-    caps = [c for c in (p.get("caps") or list(katalog.keys())) if c and c > 0]
-
-    log.info("Барање: %s kWh/год · %s · %s kWp · цена %.4f",
-             round(godisen_kwh), greenje, pv_kwp, vt_cena)
-
-    df = PODATOCI[greenje]
-    rezultati = testiraj_site_baterii(df, godisen_kwh, pv_kwp, vt_cena,
-                                       tezini, caps)
-    najdobra = preporaka(rezultati)
+    osnova = lp_blokovi.bez_baterija(profil, pv, cena_izvoz)
+    trosok_bez = osnova["trosok_mkd"] / GODINI
 
     rows = [{
-        "capacity_kwh": float(r["kapacitet_kwh"]),
-        "annual_savings_mkd": float(r["zasteda_godisno"]),
-        "annual_cost_no_battery_mkd": float(r["trosok_bez"]),
-        "annual_cost_with_battery_mkd": float(r["trosok_so"]),
-        "investment_mkd": float(r["cena_mkd"]),
-        "payback_years": r["otplata_godini"],
-        "npv_10yr_mkd": float(r["npv_mkd"]),
-        "self_consumption_pct": float(r["self_pct"]),
-    } for r in rezultati]
+        "capacity_kwh": 0.0,
+        "annual_savings_mkd": 0.0,
+        "annual_cost_no_battery_mkd": trosok_bez,
+        "annual_cost_with_battery_mkd": trosok_bez,
+        "investment_mkd": 0.0,
+        "payback_years": None,
+        "npv_10yr_mkd": 0.0,
+        "self_consumption_pct": osnova["samopotrosuvacka_pct"],
+    }]
+
+    for kap in sorted(caps):
+        r = lp_blokovi.optimiziraj_po_meseci(profil, pv, kap, cena_izvoz)
+        trosok_so = r["trosok_mkd"] / GODINI
+        zasteda = trosok_bez - trosok_so
+        investicija = float(config.BATERII.get(kap, 0))
+        rows.append({
+            "capacity_kwh": float(kap),
+            "annual_savings_mkd": zasteda,
+            "annual_cost_no_battery_mkd": trosok_bez,
+            "annual_cost_with_battery_mkd": trosok_so,
+            "investment_mkd": investicija,
+            "payback_years": (investicija / zasteda) if zasteda > 1 else None,
+            "npv_10yr_mkd": _npv(investicija, zasteda),
+            "self_consumption_pct": r["samopotrosuvacka_pct"],
+            "po_blokovi": r["po_blokovi"],
+        })
 
     validni = [r for r in rows if r["capacity_kwh"] > 0]
     so_otplata = [r for r in validni if r["payback_years"] is not None]
     naj_npv = max(validni, key=lambda r: r["npv_10yr_mkd"])
     naj_zasteda = max(validni, key=lambda r: r["annual_savings_mkd"])
     naj_self = max(validni, key=lambda r: r["self_consumption_pct"])
-    recommendations = {
-        "fastest_payback_kwh": min(so_otplata, key=lambda r: r["payback_years"])["capacity_kwh"] if so_otplata else None,
-        "fastest_payback_years": min(so_otplata, key=lambda r: r["payback_years"])["payback_years"] if so_otplata else None,
-        "max_savings_kwh": naj_zasteda["capacity_kwh"],
-        "max_savings_mkd": naj_zasteda["annual_savings_mkd"],
-        "max_npv_kwh": naj_npv["capacity_kwh"],
-        "max_npv_mkd": naj_npv["npv_10yr_mkd"],
-        "max_self_consumption_kwh": naj_self["capacity_kwh"],
-        "max_self_consumption_pct": naj_self["self_consumption_pct"],
-    }
 
     return jsonify({
         "inputs": {
-            "load": round(godisen_kwh), "pv": pv_kwp,
-            "price": 18941,
-            "tariff_high": vt_cena,
+            "load": izv.get("kwh_godisno"),
+            "pv": pv_kwp,
+            "tariff_high": config.VT_BLOKOVI[1][1],
             "tariff_low": config.NT_CENA,
-            "feed_in": config.FEED_IN, "caps": [0] + caps,
-            "greenje": greenje, "blok": blok,
+            "feed_in": cena_izvoz,
+            "caps": [0] + sorted(caps),
+            "greenje": p.get("greenje", "struja"),
+            "blok": _najvisok_blok(osnova["po_blokovi"]),
         },
+        "profil": izv,
+        "blokovi_bez_baterija": osnova["po_blokovi"],
         "rows": rows,
-        "recommendations": recommendations,
-        "preporaka": najdobra,
+        "recommendations": {
+            "fastest_payback_kwh": (min(so_otplata, key=lambda r: r["payback_years"])["capacity_kwh"]
+                                    if so_otplata else None),
+            "fastest_payback_years": (min(so_otplata, key=lambda r: r["payback_years"])["payback_years"]
+                                      if so_otplata else None),
+            "max_savings_kwh": naj_zasteda["capacity_kwh"],
+            "max_savings_mkd": naj_zasteda["annual_savings_mkd"],
+            "max_npv_kwh": naj_npv["capacity_kwh"],
+            "max_npv_mkd": naj_npv["npv_10yr_mkd"],
+            "max_self_consumption_kwh": naj_self["capacity_kwh"],
+            "max_self_consumption_pct": naj_self["self_consumption_pct"],
+        },
+        "preporaka": naj_npv if naj_npv["npv_10yr_mkd"] > 0 else None,
     })
+
+
+def _npv(investicija: float, zasteda: float) -> float:
+    """Нето сегашна вредност за животниот век на батеријата."""
+    r, g, n = config.DISKONT, config.RAST_NA_STRUJA, config.ZIVOTEN_VEK
+    return sum(zasteda * (1 + g) ** t / (1 + r) ** t
+               for t in range(1, n + 1)) - investicija
+
+
+def _najvisok_blok(po_blokovi: dict) -> int:
+    """Најдлабокиот тарифен блок во кој влегува куќата низ годината."""
+    naj = 1
+    for q in po_blokovi.values():
+        for i, x in enumerate(q):
+            if x > 1:
+                naj = max(naj, i + 1)
+    return naj
 
 
 def _port_zafaten(port: int) -> bool:

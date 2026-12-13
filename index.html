@@ -7,16 +7,29 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <style>
   :root{
-    --bg:#0F2137; --surface:#1A304A; --surface2:#162A42;
-    --ink:#EEF3F9; --muted:#9FB2C9; --dim:#5A6E85;
-    --accent:#FFB82E; --mint:#4AD995; --rose:#FF7A6E; --sky:#3DC4D4;
-    --violet:#A68BF0; --border:rgba(255,255,255,0.07);
+    /* Подлабока основа со благ модар тон — картичките излегуваат
+       понапред, а текстот е помек за очи од чистото бело. */
+    --bg:#0B1A2B; --surface:#14273D; --surface2:#0F2033; --surface3:#1B3149;
+    --ink:#F2F6FA; --muted:#9DB2C9; --dim:#5E7490;
+    --accent:#FFB82E; --accent-soft:rgba(255,184,46,0.12);
+    --mint:#45DDA0; --mint-soft:rgba(69,221,160,0.12);
+    --rose:#FF7E85; --sky:#45C8E0; --violet:#A68BF0;
+    --border:rgba(255,255,255,0.08);
+    --border-soft:rgba(255,255,255,0.04);
+    --r:14px; --r-sm:10px;
+    --sen:0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.22);
   }
   *{box-sizing:border-box}
   body{
     margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
-    background:var(--bg);
+    /* благ светлосен акцент горе лево, да не е рамна плоча */
+    background:
+      radial-gradient(1100px 520px at 12% -8%, rgba(255,184,46,0.07), transparent 62%),
+      radial-gradient(900px 480px at 92% 4%, rgba(69,221,160,0.05), transparent 60%),
+      var(--bg);
+    background-attachment:fixed;
     color:var(--ink); min-height:100vh;
+    -webkit-font-smoothing:antialiased;
   }
   header{
     padding:30px 48px 22px; border-bottom:1px solid var(--border);
@@ -46,7 +59,8 @@
 
   /* Sidebar */
   aside{
-    background:var(--surface); border:1px solid var(--border); border-radius:14px;
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--r); box-shadow:var(--sen);
     padding:26px 24px; height:fit-content; position:sticky; top:20px;
   }
   aside h2{
@@ -59,11 +73,43 @@
     text-transform:uppercase; letter-spacing:0.9px; font-weight:600;
   }
   .field input, .field select{
-    width:100%; padding:11px 13px; border-radius:9px; border:1px solid var(--border);
+    width:100%; padding:12px 14px; border-radius:var(--r-sm);
+    border:1px solid var(--border);
     background:var(--surface2); color:var(--ink); font-size:14px; font-family:inherit;
-    transition:border-color 0.15s;
+    transition:border-color .15s, box-shadow .15s, background .15s;
   }
-  .field input:focus, .field select:focus{outline:none; border-color:var(--accent)}
+  .field input:hover, .field select:hover{border-color:var(--dim)}
+  .field input:focus, .field select:focus{
+    outline:none; border-color:var(--accent);
+    box-shadow:0 0 0 3px var(--accent-soft);
+    background:var(--surface3);
+  }
+  .field input::placeholder{color:var(--dim)}
+
+  /* Пресметана вредност — се гледа дека не се внесува */
+  .computed{
+    display:flex; align-items:baseline; gap:7px;
+    padding:12px 14px; border-radius:var(--r-sm);
+    background:var(--surface2); border:1px dashed var(--border);
+  }
+  .computed span:first-child{font-size:20px; font-weight:700; letter-spacing:-0.3px}
+  .computed .unit{font-size:12px; color:var(--muted)}
+
+  /* Кратка белешка во страничната лента */
+  .nota{
+    padding:12px 14px; border-radius:var(--r-sm);
+    background:var(--surface2); border-left:3px solid var(--sky);
+    font-size:12px; color:var(--muted); line-height:1.6;
+  }
+  .nota b{color:var(--ink); font-weight:600}
+
+  details{transition:border-color .15s}
+  details:hover{border-color:var(--dim) !important}
+  details[open]{background:rgba(255,255,255,0.015)}
+  summary{list-style:none}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"+"; float:right; color:var(--dim); font-weight:700}
+  details[open] summary::after{content:"\2212"}
   .field .hint{font-size:11px; color:var(--dim); margin-top:5px; line-height:1.45}
   .presets{display:flex; gap:6px; margin-bottom:16px; flex-wrap:wrap}
   .preset-btn{
@@ -74,18 +120,25 @@
   .preset-btn:hover{border-color:var(--accent); background:rgba(255,184,28,0.1)}
   .preset-btn.active{background:var(--accent); color:var(--bg); border-color:var(--accent); font-weight:600}
   .run-btn{
-    width:100%; padding:14px; background:var(--accent); color:var(--bg);
-    border:none; border-radius:10px; font-size:15px; font-weight:700; cursor:pointer;
-    font-family:inherit; margin-top:8px; transition:all 0.15s;
+    width:100%; padding:15px; color:#10233A;
+    background:linear-gradient(135deg, #FFC95A, var(--accent));
+    border:none; border-radius:12px; font-size:15px; font-weight:700; cursor:pointer;
+    font-family:inherit; margin-top:10px; letter-spacing:0.2px;
+    box-shadow:0 6px 18px rgba(255,184,46,0.22);
+    transition:transform .15s, box-shadow .15s, filter .15s;
   }
-  .run-btn:hover{background:#FFC64D; transform:translateY(-1px)}
+  .run-btn:hover{filter:brightness(1.05); transform:translateY(-1px);
+    box-shadow:0 10px 26px rgba(255,184,46,0.3)}
+  .run-btn:active{transform:translateY(0)}
   .run-btn:disabled{opacity:0.5; cursor:wait; transform:none}
 
   /* Main */
   main{display:flex; flex-direction:column; gap:24px}
   .hero{
-    background:var(--surface); border:1px solid var(--border); border-radius:14px;
-    padding:28px 32px; border-left:3px solid var(--accent);
+    background:linear-gradient(135deg, var(--surface3), var(--surface));
+    border:1px solid var(--border); border-radius:var(--r);
+    box-shadow:var(--sen);
+    padding:30px 34px; border-left:3px solid var(--accent);
   }
   .hero h2{margin:0 0 10px; font-size:22px; font-weight:700; letter-spacing:-0.2px}
   .hero p{margin:0; color:var(--muted); font-size:13.5px; line-height:1.65; max-width:70ch}
@@ -94,9 +147,12 @@
   @media(max-width:1100px){ .metrics{grid-template-columns:repeat(2,1fr)} }
   @media(max-width:500px){ .metrics{grid-template-columns:1fr} }
   .metric{
-    background:var(--surface); border:1px solid var(--border); border-radius:12px;
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--r); box-shadow:var(--sen);
     padding:20px 22px; position:relative; overflow:hidden;
+    transition:transform .15s, border-color .15s;
   }
+  .metric:hover{transform:translateY(-2px); border-color:var(--dim)}
   .metric::before{
     content:""; position:absolute; top:0; left:0; width:4px; height:100%;
     background:var(--stripe, var(--accent));
@@ -116,15 +172,17 @@
   .charts{display:grid; grid-template-columns:1fr 1fr; gap:20px}
   @media(max-width:900px){ .charts{grid-template-columns:1fr} }
   .chart-card{
-    background:var(--surface); border:1px solid var(--border); border-radius:14px;
-    padding:20px 22px;
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--r); box-shadow:var(--sen);
+    padding:22px 24px;
   }
   .chart-card h3{margin:0 0 14px; font-size:14px; font-weight:600; color:var(--ink)}
   .chart-wrap{position:relative; height:240px}
 
   .table-card{
-    background:var(--surface); border:1px solid var(--border); border-radius:14px;
-    padding:20px 22px; overflow-x:auto;
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--r); box-shadow:var(--sen);
+    padding:22px 24px; overflow-x:auto;
   }
   .table-card h3{margin:0 0 14px; font-size:14px; font-weight:600}
   table{width:100%; border-collapse:collapse; font-size:13px}
@@ -203,7 +261,7 @@
 <header>
   <div>
     <h1>Димензионирање на <span>соларна батерија</span></h1>
-    <div class="sub">Оптимално капацитетно решение врз основа на LP оптимизација (PuLP + CBC)</div>
+    <div class="sub">Колкава батерија се исплати, според реални профили и блок тарифа</div>
   </div>
   <div class="author">
     <b>Maria Mitrikeska</b><br>
@@ -215,12 +273,9 @@
   <aside>
     <h2>Параметри</h2>
 
-    <div class="hint" style="margin:0 0 14px;">Блок тарифи ВТ/НТ · EVN Хоме 2026</div>
+    <div class="hint" style="margin:0 0 14px;">ЕВН 2026</div>
 
-    <div class="presets">
-      <button class="preset-btn" data-preset="small">~6.000 МКД</button>
-      <button class="preset-btn active" data-preset="avg">~10.000 МКД</button>
-      <button class="preset-btn" data-preset="large">~12.000 МКД</button>
+    <div class="presets" style="display:none;">
     </div>
 
     <div class="field">
@@ -230,19 +285,29 @@
         <option value="toplinska">Топлинска пумпа</option>
         <option value="drva">Дрва / друго</option>
       </select>
-      <div class="hint">Влијае на зимската потрошувачка</div>
     </div>
+
+    <details id="evn-upload-box" style="margin-bottom:18px; border:1px solid var(--border); border-radius:8px; padding:10px 12px;">
+      <summary style="cursor:pointer; font-size:12px; text-transform:uppercase; letter-spacing:0.8px; color:var(--accent);">Имам часовен профил од ЕВН</summary>
+      <div style="margin-top:10px;">
+        <div id="evn-drop" style="border:1.5px dashed var(--muted); border-radius:8px; padding:18px 12px; text-align:center; cursor:pointer; font-size:12px; color:var(--muted);">
+          <b style="display:block; color:var(--ink); margin-bottom:3px;">Избери датотека</b>
+          .xlsx од ЕВН
+        </div>
+        <input id="evn-file" type="file" accept=".xlsx,.xls" style="display:none;">
+        <div id="evn-info" style="margin-top:10px; font-size:12px; line-height:1.6;"></div>
+      </div>
+    </details>
 
     <div class="field">
       <label>Месечна EVN сметка (МКД)</label>
       <input id="bill" type="number" placeholder="нпр. 10000" min="0" step="100">
-      <div class="hint" id="bill-hint">Од неа се пресметува потрошувачката и тарифниот блок</div>
+      <div class="hint" id="bill-hint"></div>
     </div>
 
     <details style="margin-bottom:18px; border:1px solid var(--border); border-radius:8px; padding:10px 12px;">
       <summary style="cursor:pointer; font-size:12px; text-transform:uppercase; letter-spacing:0.8px; color:var(--accent);">Четири сезонски сметки</summary>
       <div style="margin-top:10px;">
-        <div class="hint" style="margin-bottom:10px;">По една од секоја сезона — попрецизна слика за сезонската разлика.</div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
           <div>
             <label style="font-size:11px; color:var(--muted);">Март (пролет)</label>
@@ -266,9 +331,12 @@
     </details>
 
     <div class="field">
-      <label>Годишна потрошувачка (kWh/год)</label>
-      <input id="load" type="number" value="10000" min="1000" max="500000" step="100">
-      <div class="hint" id="load-hint">Просечно домаќинство: околу 10.000 kWh годишно</div>
+      <label>Годишна потрошувачка</label>
+      <div class="computed">
+        <span id="load-prikaz">—</span><span class="unit">kWh/год</span>
+      </div>
+      <input id="load" type="number" value="10000" style="display:none;">
+      <div class="hint" id="load-hint">Се пресметува</div>
     </div>
 
     <div class="field">
@@ -292,35 +360,24 @@
         <div class="hint">Цена ~ <b><span id="pv-have-price-eur">3.500</span> €</b> (≈ <span id="pv-have-price-mkd">215.250</span> МКД турнкеy)</div>
       </div>
 
-      <!-- Mode: No PV (auto-sized recommendation) -->
+      <!-- Mode: No PV — НЕМА веднашна препорака за панели.
+           Прво се димензионира батеријата сама. Целиот пакет со
+           панели доаѓа подоцна, под резултатите. -->
       <div id="pv-none-block" style="display:none;">
-        <div style="padding:12px 14px; background:linear-gradient(135deg, rgba(255,184,28,0.08), rgba(61,220,151,0.06)); border:1px solid rgba(255,184,28,0.25); border-radius:10px;">
-          <div style="font-size:10px; text-transform:uppercase; letter-spacing:0.8px; color:var(--muted); margin-bottom:6px;">Препорачан PV за твој профил</div>
-          <div style="font-size:22px; font-weight:700; color:var(--accent); line-height:1.1;"><span id="pv-rec-kwp">—</span> <span style="font-size:13px; color:var(--muted); font-weight:400;">kWp</span></div>
-          <div style="font-size:11px; color:var(--muted); margin-top:4px;">покрива околу 100% од потрошувачката</div>
-          <div style="margin-top:10px; padding-top:10px; border-top:1px dashed var(--border); display:flex; justify-content:space-between; gap:8px;">
-            <div>
-              <div style="font-size:10px; color:var(--muted); text-transform:uppercase;">Цена</div>
-              <div style="font-size:15px; font-weight:700; color:var(--mint);"><span id="pv-rec-eur">—</span> €</div>
-            </div>
-            <div style="text-align:right;">
-              <div style="font-size:10px; color:var(--muted); text-transform:uppercase;">Во МКД</div>
-              <div style="font-size:15px; font-weight:700; color:var(--mint);"><span id="pv-rec-mkd">—</span></div>
-            </div>
-          </div>
+        <div class="nota">
+          Батеријата се димензионира <b>без панели</b>.
+          Цел пакет со панели има под резултатите.
         </div>
-        <div id="pv-limit-note" style="display:none; margin-top:8px; padding:10px 12px; background:rgba(255,184,28,0.08); border:1px solid rgba(255,184,28,0.3); border-radius:8px; font-size:11.5px; line-height:1.5; color:var(--ink);"></div>
-        <div class="hint" style="margin-top:8px;">1.100 kWh по kWp за Скопје · законски максимум 12 kWp / 10 kW</div>
       </div>
     </div>
 
     <div class="field">
       <label>Батерија</label>
       <select id="battery-brand" style="width:100%; padding:10px 12px; font-family:inherit; font-size:13px; background:rgba(255,255,255,0.04); color:var(--ink); border:1px solid var(--border); border-radius:8px; cursor:pointer;">
-        <option value="felicity" selected>Felicity Solar — реални цени</option>
-        <option value="generic">Генерички LFP — приближни цени</option>
+        <option value="felicity" selected>Само батерија (веќе имам инвертер)</option>
+        <option value="generic">Батерија + хибриден инвертер</option>
       </select>
-      <div class="hint" id="brand-hint">Цени од akumulatori.mk · LiFePO4 48V</div>
+      <div class="hint" id="brand-hint">Понуда од инсталатер · декември 2026</div>
     </div>
 
     <details style="margin-bottom:18px; border:1px solid var(--border); border-radius:8px; padding:10px 12px;">
@@ -329,7 +386,7 @@
         <div class="field">
           <label>Субвенција (%)</label>
           <input id="subsidy" type="number" value="0" min="0" max="80" step="5">
-          <div class="hint">Доколку има државно кофинансирање</div>
+          
         </div>
         <div class="field">
           <label>Животен век на батерија (год.)</label>
@@ -338,8 +395,7 @@
             <option value="15">15 год. (реален век — 6000+ циклуси)</option>
           </select>
         </div>
-        <div style="margin-bottom:0; padding:10px 12px; background:rgba(76,194,255,0.06); border:1px solid rgba(76,194,255,0.2); border-radius:8px; font-size:11.5px; color:var(--muted); line-height:1.5;">
-          Пресметката претпоставува раст на цената на струјата од <b style="color:var(--ink);">2.5% годишно</b>.</div>
+        <div class="hint">Раст на цената на струјата: <b style="color:var(--ink);">2.5% годишно</b></div>
       </div>
     </details>
 
@@ -349,17 +405,17 @@
         <div class="field">
           <label>Висока тарифа ВТ (МКД/kWh)</label>
           <input id="tariff_high" type="number" value="6.3348" min="1" max="25" step="0.0001">
-          <div class="hint">ЕВН 2026 · маргинална цена според блокот</div>
+          
         </div>
         <div class="field">
           <label>Ниска тарифа НТ (МКД/kWh)</label>
           <input id="tariff_low" type="number" value="2.2493" min="1" max="10" step="0.0001">
-          <div class="hint">ЕВН 2026 · рамна, без блокови</div>
+          
         </div>
         <div class="field" style="margin-bottom:0;">
           <label>Feed-in (продажба на мрежа, МКД/kWh)</label>
-          <input id="feed_in" type="number" value="1.50" min="0" max="15" step="0.1">
-          <div class="hint">Откупна цена за вишокот</div>
+          <input id="feed_in" type="number" value="0" min="0" max="15" step="0.1">
+<div class="hint">Во Македонија не постои — затоа е нула</div>
         </div>
       </div>
     </details>
@@ -371,15 +427,40 @@
   <main>
     <div class="hero">
       <h2>Која батерија е оптимална за вашето домаќинство?</h2>
-      <p>Внесете ја месечната сметка од ЕВН. Алатката го одредува тарифниот блок
-      и пресметува заштеда, отплата и NPV за секој капацитет — со реални цени
-      од домашен добавувач.</p>
+      <p>Внесете ги сметките или качете профил од ЕВН.</p>
     </div>
 
     <div id="results" style="display:none;">
 
       <!-- ТУКА се вметнува ФИНАЛНАТА ПРЕПОРАКА (преместена на врв од JS) -->
       <div id="rec-slot"></div>
+
+      <!-- ДОДАДЕНО · цел пакет, ставка по ставка -->
+      <div id="paket-card" class="chart-card" style="display:none; margin-bottom:20px; padding:22px 26px;">
+        <div style="font-size:11px; color:var(--accent); text-transform:uppercase; letter-spacing:1px; margin-bottom:4px;">Ако сакаш и панели</div>
+        <h3 style="font-size:15px; margin-bottom:6px;">Цел пакет · што сè треба да се купи</h3>
+        <div class="hint" style="margin-bottom:16px;">
+          Одвоено од препораката за батеријата погоре.
+        </div>
+        <div style="display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; margin-bottom:16px;">
+          <div>
+            <label style="font-size:11px; color:var(--muted);">Панели (kWp)</label>
+            <input id="paket-kwp" type="number" value="5" min="0" max="12" step="0.5"
+                   style="width:100px; padding:8px 10px; background:rgba(255,255,255,0.04); color:var(--ink); border:1px solid var(--border); border-radius:8px;">
+          </div>
+          <div>
+            <label style="font-size:11px; color:var(--muted);">Кров</label>
+            <select id="paket-krov" style="padding:8px 10px; background:rgba(255,255,255,0.04); color:var(--ink); border:1px solid var(--border); border-radius:8px;">
+              <option value="kjeramida">Керамида</option>
+              <option value="lim">Лим</option>
+            </select>
+          </div>
+          <label style="display:flex; align-items:center; gap:7px; font-size:12px; color:var(--muted); padding-bottom:9px; cursor:pointer;">
+            <input id="paket-invertor" type="checkbox" style="margin:0;"> Веќе имам хибриден инвертер
+          </label>
+        </div>
+        <div id="paket-spisok"></div>
+      </div>
 
       <!-- No-battery vs Best-battery comparison (додадено за јасност) -->
       <div id="compare-card" class="chart-card" style="margin-bottom:20px; padding:22px 26px;">
@@ -444,9 +525,9 @@
 
       <!-- Break-even timeline (full width) -->
       <div class="chart-card" style="margin-top:20px; padding:22px 26px;">
-        <h3 style="font-size:15px; margin-bottom:4px;">Отплата низ годините — кога батеријата ќе ти ги врати парите?</h3>
+        <h3 style="font-size:15px; margin-bottom:4px;">Отплата низ годините</h3>
         <div style="font-size:12px; color:var(--muted); margin-bottom:14px;">
-          Кумулативна заштеда vs инвестиција за препорачаната батерија (<span id="tl-best-cap">—</span> kWh). Точката каде зелената линија ја пресекува црвената = <b style="color:var(--accent);">break-even</b>.
+          Батерија од <span id="tl-best-cap">—</span> kWh
         </div>
         <div class="chart-wrap" style="height:280px;"><canvas id="chart-timeline"></canvas></div>
         <div id="tl-insight" style="margin-top:14px; padding:12px 14px; background:rgba(61,220,151,0.06); border-radius:8px; font-size:12.5px; line-height:1.6; color:var(--muted);"></div>
@@ -533,8 +614,7 @@
         <path d="M9 7V5a3 3 0 0 1 6 0v2"/>
         <path d="M10 13h4"/>
       </svg>
-      <div>Внесете параметри и кликнете <b>Пресметај препорака</b></div>
-      <div style="font-size:12px; margin-top:6px;">~30-60 секунди за комплетен sweep</div>
+      <div>Внесете податоци и кликнете <b>Пресметај</b></div>
     </div>
   </main>
 
@@ -567,14 +647,6 @@ async function vcitajCeniOdServer() {
       for (const [kwh, ime] of Object.entries(c.baterii_modeli)) {
         BATTERY_BRANDS.felicity.models[Number(kwh)] = ime;
       }
-    }
-    // Линкови до понудите
-    if (c.baterii_linkovi) {
-      BATTERY_BRANDS.felicity.linkovi = {};
-      for (const [kwh, url] of Object.entries(c.baterii_linkovi)) {
-        BATTERY_BRANDS.felicity.linkovi[Number(kwh)] = url;
-      }
-      BATTERY_BRANDS.felicity.katalog = c.katalog_url;
     }
     // PV цени
     if (c.pv_ceni_eur) {
@@ -647,52 +719,52 @@ const PV_PRESET_PRICES_EUR = {
   12: 7500,   //  625 €/kWp (МАКСИМУМ за домаќинство — законски лимит)
 };
 
-// ===== БРЕНДОВИ НА БАТЕРИИ — реални цени од македонскиот пазар =====
-// Felicity Solar: реални цени од akumulatori.mk (Центар за акумулатори), јули 2026
-//   LiFePO4 48V · DoD 90% · 6000+ циклуси · гаранција 5-10 год.
-// Генерички: приближни пазарни вредности (за споредба)
+// ===== ЦЕНИ НА БАТЕРИИ =====
+// Две варијанти од ИСТАТА понуда: со и без хибриден инвертер.
 const BATTERY_BRANDS = {
+  // Сите цени доаѓаат од ЕДНА понуда на инсталатер, декември 2026:
+  //   батерии   5 kWh 1.100 € · 10 kWh 2.100 € · 16 kWh 2.400 €
+  //   инвертери 6 kW 2.200 €  · 10 kW 2.400 €  · 15 kW 2.650 €
+  // Поголемите капацитети се составени од два модула.
+  // Вистинските вредности се земаат од config.py преку /api/ceni;
+  // долните се само резерва ако серверот не одговара.
   felicity: {
-    label: "Felicity Solar (реални цени — akumulatori.mk)",
-    source: "akumulatori.mk · јули 2026",
-    // Овие вредности се само FALLBACK — при отворање се преземаат
-    // вистинските од config.py преку /api/ceni (види vcitajCeniOdServer).
+    label: "Само батерија (веќе имам хибриден инвертер)",
+    source: "понуда од инсталатер · декември 2026",
     models: {
-      5:  "5.12 kWh 48V",
-      10: "10 kWh 48V",
-      16: "16 kWh 48V",
-      20: "20 kWh (2× 10 kWh)",
-      32: "32 kWh (2× 16 kWh)",
+      5:  "5 kWh",
+      10: "10 kWh",
+      16: "16 kWh",
+      20: "20 kWh (2× 10)",
+      32: "32 kWh (2× 16)",
     },
     prices: {
-      5:   66500,
-      10: 126000,
-      16: 141450,
-      20: 252000,
-      32: 282900,
+      5:   67650,   // 1.100 €
+      10: 129150,   // 2.100 €
+      16: 147600,   // 2.400 €
+      20: 258300,   // 2 × 2.100 €
+      32: 295200,   // 2 × 2.400 €
     },
-    // Директни линкови до понудата (Battery Evolution / akumulatori.mk)
-    linkovi: {
-      5:  "https://akumulatori.mk/felicity-solar-%D0%BB%D0%B8%D1%82%D0%B8%D1%83%D0%BC-5-kwh-48-v",
-      10: "https://akumulatori.mk/felicity-solar-%D0%BB%D0%B8%D1%82%D0%B8%D1%83%D0%BC-10-kwh-48-v-2",
-      16: "https://akumulatori.mk/felicity-solar",
-      20: "https://akumulatori.mk/felicity-solar-%D0%BB%D0%B8%D1%82%D0%B8%D1%83%D0%BC-20-kwh-48-v",
-      32: "https://akumulatori.mk/felicity-solar",
-    },
-    katalog: "https://akumulatori.mk/felicity-solar",
   },
   generic: {
-    label: "Генерички LFP (приближни цени)",
-    source: "пазарен просек",
-    models: {},
+    // За некој што сè уште нема хибриден инвертер — тогаш батеријата
+    // го носи и него. Инверторот се бира според моќноста на полнење:
+    // при C-rate 0.5, батерија од 32 kWh бара 16 kW.
+    label: "Батерија + хибриден инвертер",
+    source: "понуда од инсталатер · декември 2026",
+    models: {
+      5:  "5 kWh + инвертер 6 kW",
+      10: "10 kWh + инвертер 6 kW",
+      16: "16 kWh + инвертер 10 kW",
+      20: "20 kWh + инвертер 10 kW",
+      32: "32 kWh + инвертер 15 kW",
+    },
     prices: {
-      3:  35000,
-      5:  58000,
-      7:  82000,
-      10: 117000,
-      13: 150000,
-      15: 175000,
-      20: 230000,
+      5:  202950,   // 1.100 € + 2.200 €
+      10: 264450,   // 2.100 € + 2.200 €
+      16: 295200,   // 2.400 € + 2.400 €
+      20: 405900,   // 4.200 € + 2.400 €
+      32: 458175,   // 4.800 € + 2.650 €
     },
   },
 };
@@ -789,45 +861,16 @@ updatePvHavePrice();
 let pvMode = 'have';  // 'have' | 'none'
 
 function recomputePvRecommendation() {
-  const loadKwh = parseFloat(document.getElementById('load').value) || 10000;
-  // Target kWp = load × coverage ÷ yield_per_kWp
-  const targetKwp = (loadKwh * PV_TARGET_COVERAGE) / PV_YIELD_KWH_PER_KWP;
-  // Закруглен на 0.5 kWp (реални панел-количества)
-  let roundedKwp = Math.round(targetKwp * 2) / 2;
-
-  // ЗАКОНСКИ ЛИМИТ (Македонија): домаќинство смее максимум 12 kWp панели
-  // и инвертор до 10 kW. Ако пресметката бара повеќе → ограничи.
-  const ogranicen = roundedKwp > PV_MAX_KWP;
-  if (ogranicen) roundedKwp = PV_MAX_KWP;
-
-  const priceEur = pvPriceForKwp(roundedKwp);
-  const priceMkd = priceEur * MKD_PER_EUR_PV;
-
-  // Порака ако лимитот е достигнат
-  const limitEl = document.getElementById('pv-limit-note');
-  if (limitEl) {
-    if (ogranicen) {
-      const pokritie = (roundedKwp * PV_YIELD_KWH_PER_KWP / loadKwh * 100).toFixed(0);
-      limitEl.innerHTML =
-        `Ограничено на <b>${PV_MAX_KWP} kWp</b> — законски максимум за домаќинства ` +
-        `(инвертор до ${INVERTOR_MAX_KW} kW). Покрива ~<b>${pokritie}%</b> од потрошувачката; ` +
-        `остатокот се дополнува од мрежа.`;
-      limitEl.style.display = 'block';
-    } else {
-      limitEl.style.display = 'none';
-    }
-  }
-
-  document.getElementById('pv-rec-kwp').textContent = roundedKwp.toFixed(1);
-  document.getElementById('pv-rec-eur').textContent =
-    new Intl.NumberFormat('mk-MK', {maximumFractionDigits:0}).format(priceEur);
-  document.getElementById('pv-rec-mkd').textContent =
-    new Intl.NumberFormat('mk-MK', {maximumFractionDigits:0}).format(priceMkd);
-
-  // SINK: ажурирај го скриениот #pv input (за да runSizing го испрати токот)
-  document.getElementById('pv').value = roundedKwp;
-  return {kwp: roundedKwp, priceEur, priceMkd};
+  // ТРГНАТО. Порано тука се предлагаше ПВ систем веднаш штом
+  // корисникот ќе каже дека нема панели, и таа моќност влегуваше
+  // во пресметката за батеријата — значи батеријата се димензионираше
+  // за куќа со панели што ги нема.
+  //
+  // Сега батеријата се димензионира сама. Цел пакет со панели доаѓа
+  // подоцна, под резултатите, од /api/paket.
+  return null;
 }
+
 
 function setPvMode(mode) {
   pvMode = mode;
@@ -1027,7 +1070,7 @@ async function runSizing() {
   status.className = 'status show loading';
   status.innerHTML = '<span class="spin"></span> LP оптимизација во тек (30-60 сек)…';
 
-  // Користи цени од избраниот бренд (Felicity Solar = реални цени)
+  // Со или без инвертер — според изборот во формата
   // Се прикажуваат во резултатите, не во формата
   const priceTable = { ...getBrandPrices() };
   // capacities = 0 (без батерија) + сите од избраниот бренд
@@ -1047,9 +1090,13 @@ async function runSizing() {
     dekemvri:  parseFloat(document.getElementById('smetka-dekemvri').value) || 0,
   };
 
+  // Качен профил од ЕВН — ако постои, тој има предност пред сметките
   const payload = {
     load: parseFloat(document.getElementById('load').value),
-    pv: parseFloat(document.getElementById('pv').value),
+    // Ако корисникот нема панели, батеријата се пресметува БЕЗ нив.
+    // Порано тука влегуваше автоматски предложен ПВ систем, па
+    // резултатот беше за куќа што ги нема тие панели.
+    pv: (pvMode === 'none') ? 0 : parseFloat(document.getElementById('pv').value),
     greenje: document.getElementById('greenje').value,   // тип на греење
     smetki: smetki,                                       // 4 сезонски сметки
     price: avgPricePerKwh,  // placeholder — ќе биде override-ан во frontend
@@ -1057,6 +1104,7 @@ async function runSizing() {
     tariff_low:  parseFloat(document.getElementById('tariff_low').value),
     feed_in:     parseFloat(document.getElementById('feed_in').value),
     caps: caps,
+    profil_kluc: EVN_PROFIL_KLUC,
   };
 
   try {
@@ -1069,6 +1117,23 @@ async function runSizing() {
     const data = await r.json();
     // OVERRIDE на инвестиција/payback/NPV користејќи ја корисничката табела
     applyPriceTableOverrides(data, priceTable);
+
+    // Пресметаната годишна потрошувачка се враќа во страничната лента
+    const lp = document.getElementById('load-prikaz');
+    if (lp && data.inputs && data.inputs.load) {
+      lp.textContent = Math.round(data.inputs.load).toLocaleString('mk-MK');
+      document.getElementById('load').value = Math.round(data.inputs.load);
+      const lh = document.getElementById('load-hint');
+      if (lh && data.profil) {
+        lh.textContent = 'Извор: ' + (data.profil.izvor || 'сметки')
+          + (data.profil.grupa ? ' · група: ' + ({
+              struja: 'струјно греење',
+              centralno: 'без струјно греење',
+              niska: 'ниска потрошувачка',
+            }[data.profil.grupa] || data.profil.grupa) : '');
+      }
+    }
+
     render(data);
 
     // Премести ја ФИНАЛНАТА ПРЕПОРАКА на самиот врв од резултатите —
@@ -1142,18 +1207,14 @@ function render(data) {
     let msg = '';
     let bg = 'rgba(61,220,151,0.08)', border = 'rgba(61,220,151,0.25)', color = '#3DDC97';
     if (save > 0 && npv > 0) {
-      msg = `<b>Батеријата се исплати.</b> За ${optCap} kWh LFP систем (~${formatMKD(inv)} МКД инвестиција), `
-          + `годишно заштедувате ${formatMKD(save)} МКД (${savePct.toFixed(1)}%). `
-          + `Период на отплата: ~${payb ? payb.toFixed(1) : '—'} години. `
-          + `10-год. NPV: <b>+${formatMKD(npv)} МКД</b> — нето добивка по дисконтирање.`;
+      msg = `<b>Се исплати.</b> ${optCap} kWh · заштеда ${formatMKD(save)} МКД/год `
+          + `(${savePct.toFixed(1)}%) · отплата ~${payb ? payb.toFixed(1) : '—'} год`;
     } else if (save > 0 && npv <= 0) {
-      msg = `<b>Батеријата ја намалува сметката</b>, но инвестицијата сè уште не се отплаќа целосно за 10 год. `
-          + `Годишна заштеда: ${formatMKD(save)} МКД (${savePct.toFixed(1)}%), но NPV = ${formatMKD(npv)} МКД. `
-          + `Препорака: или чекај намалување на цената, или разгледај помал капацитет со побрза отплата.`;
+      msg = `<b>Ја намалува сметката, но не се отплаќа.</b> `
+          + `Заштеда ${formatMKD(save)} МКД/год · NPV ${formatMKD(npv)} МКД`;
       bg = 'rgba(255,184,28,0.08)'; border = 'rgba(255,184,28,0.3)'; color = '#FFB81C';
     } else {
-      msg = `Со тековните параметри батеријата <b>не носи значајна заштеда</b>. `
-          + `Провери ги тарифите и потрошувачката — ако feed-in ≈ увоз, батеријата нема економска смисла.`;
+      msg = `<b>Нема значајна заштеда.</b>`;
       bg = 'rgba(255,107,107,0.08)'; border = 'rgba(255,107,107,0.25)'; color = '#FF6B6B';
     }
     const v = document.getElementById('cmp-verdict');
@@ -1281,14 +1342,13 @@ function render(data) {
     const y10 = cumSave[10] - tlInv;
     const y15 = cumSave[15] - tlInv;
     const pColor = y10 > 0 ? 'var(--mint)' : 'var(--rose)';
-    insightEl.innerHTML = `<b>Break-even</b> се постигнува по <b style="color:var(--accent);">${breakYear.toFixed(1)} години</b>. `
-      + `По 10 год: <b style="color:${pColor};">${y10 >= 0 ? '+' : ''}${formatMKD(y10)} МКД</b> чист профит. `
-      + `По 15 год: <b style="color:var(--mint);">+${formatMKD(y15)} МКД</b>. `
-      + `(LFP гаранција е обично 10 год — после тоа можеби ќе треба замена.)`;
+    insightEl.innerHTML = `Се враќа по <b style="color:var(--accent);">${breakYear.toFixed(1)} години</b>. `
+      + `По 10 год: <b style="color:${pColor};">${y10 >= 0 ? '+' : ''}${formatMKD(y10)} МКД</b>. `
+      + `По 15 год: <b style="color:var(--mint);">+${formatMKD(y15)} МКД</b>.`;
   } else if (tlSave <= 0) {
-    insightEl.innerHTML = `Со тековните параметри батеријата не носи значајна заштеда → нема break-even.`;
+    insightEl.innerHTML = `Нема заштеда — нема отплата.`;
   } else {
-    insightEl.innerHTML = `Инвестицијата не се отплаќа за 15 години со тековната цена. Пробај помал капацитет или чекај цените да паднат.`;
+    insightEl.innerHTML = `Не се враќа во 15 години.`;
   }
 
   // (B) ECONOMIC verdict — зависи од цена:
@@ -1318,35 +1378,32 @@ function render(data) {
   let verdictKind, verdictText, verdictColor, verdictBg, verdictBorder;
   if (effPB < 8) {
     verdictKind = 'green';
-    verdictText = `За батерија од ${best.capacity_kwh} kWh со цена ${formatMKD(best.investment_mkd)} МКД — <b>се исплати да ја купиш сега</b>. Отплата ~${effPB.toFixed(1)} г. (со раст на струја ~2.5%/год). NPV: ${formatMKD(best.npv_10yr_mkd)} МКД.`;
+    verdictText = `<b>Се исплати.</b> Отплата ~${effPB.toFixed(1)} год · NPV ${formatMKD(best.npv_10yr_mkd)} МКД`;
     verdictColor = '#3DDC97'; verdictBg = 'rgba(61,220,151,0.1)'; verdictBorder = 'rgba(61,220,151,0.3)';
   } else if (effPB < 12) {
     verdictKind = 'yellow';
-    verdictText = `За батерија од ${best.capacity_kwh} kWh со цена ${formatMKD(best.investment_mkd)} МКД — <b>гранично исплатливо</b>. Отплата ~${effPB.toFixed(1)} г. (со раст на струја ~2.5%/год) — во рамки на гаранцијата, но долго. Субвенција или подобра цена ја прават зелена.`;
+    verdictText = `<b>Гранично.</b> Отплата ~${effPB.toFixed(1)} год — долго, но во рок на гаранција`;
     verdictColor = '#FFB81C'; verdictBg = 'rgba(255,184,28,0.1)'; verdictBorder = 'rgba(255,184,28,0.3)';
   } else if (effPB <= 16) {
     verdictKind = 'orange';
-    verdictText = `За батерија од ${best.capacity_kwh} kWh со цена ${formatMKD(best.investment_mkd)} МКД — <b>се враќа за ~${effPB.toFixed(1)} г.</b> — во животниот век (15+ год.), но надвор од гаранцијата (10 год.). Со субвенција од 30% станува исплатлива.`;
+    verdictText = `<b>Се враќа за ~${effPB.toFixed(1)} год</b> — надвор од гаранцијата`;
     verdictColor = '#FF9F40'; verdictBg = 'rgba(255,159,64,0.1)'; verdictBorder = 'rgba(255,159,64,0.3)';
   } else {
     verdictKind = 'red';
-    verdictText = `За батерија од ${best.capacity_kwh} kWh со цена ${formatMKD(best.investment_mkd)} МКД — <b>не се исплати ни за 16 години</b> (ефективна отплата ${isFinite(effPB) ? '~' + effPB.toFixed(1) + ' г.' : 'никогаш'}, дури и со раст на струјата). Почекај цените да паднат под ~${formatMKD(best.investment_mkd * 0.6)} МКД.`;
+    verdictText = `<b>Не се исплати.</b> ${isFinite(effPB) ? 'Отплата ~' + effPB.toFixed(1) + ' год' : 'Никогаш не се враќа'}`;
     verdictColor = '#FF6B6B'; verdictBg = 'rgba(255,107,107,0.1)'; verdictBorder = 'rgba(255,107,107,0.3)';
   }
 
   // Headline — СЕКОГАШ ист без оглед на цената (capacity е техничка препорака)
-  set('rec-headline', `За тебе техничката оптимална батерија е ${best.capacity_kwh} kWh`);
+  set('rec-headline', `Оптимална батерија: ${best.capacity_kwh} kWh`);
 
   // Reasoning — фокусиран на ТЕХНИЧКИОТ fit, не цената
   const pct = (best.annual_savings_mkd / noBat.annual_cost_with_battery_mkd * 100).toFixed(1);
-  let reasoning = `Твоето домаќинство троши <b>${formatMKD(userLoad)} kWh/год</b> со <b>${userPv} kWp</b> соларна инсталација. `
-                + `Алгоритамот тестираше ${candidates.length} капацитети и избра <b>${best.capacity_kwh} kWh</b> како точка каде што `
-                + `дополнителниот капацитет престанува да носи значителна додатна заштеда (<i>elbow на кривата на приноси</i>). `
-                + `Оваа препорака зависи само од твојот load, PV и тарифи — <b>НЕ од цената</b>. `
-                + `Со таа батерија ќе заштедиш ~<b>${formatMKD(best.annual_savings_mkd)} МКД годишно (${pct}%)</b> и ќе искористиш `
-                + `<b>${best.self_consumption_pct.toFixed(0)}%</b> од PV енергијата локално.`;
+  let reasoning = `<b>${formatMKD(userLoad)} kWh/год</b>`
+                + (userPv > 0 ? ` · <b>${userPv} kWp</b> панели` : ' · без панели')
+                + ` · заштеда <b>${formatMKD(best.annual_savings_mkd)} МКД/год (${pct}%)</b>`;
   if (bill) {
-    reasoning += ` Твојата сегашна сметка од ~${formatMKD(bill)} МКД/месец би се намалила на ~<b>${formatMKD(bill - saveMonth)} МКД/месец</b>.`;
+    reasoning += ` · сметка ${formatMKD(bill)} → <b>${formatMKD(bill - saveMonth)} МКД/месец</b>`;
   }
   document.getElementById('rec-reasoning').innerHTML = reasoning;
 
@@ -1363,25 +1420,19 @@ function render(data) {
   const modelEl = document.getElementById('rec-model');
   if (modelEl) {
     if (modelName) {
-      // Директен линк до производот на akumulatori.mk (ако постои)
-      const cap = Math.round(best.capacity_kwh);
-      const link = (brandInfo.linkovi && (brandInfo.linkovi[best.capacity_kwh] || brandInfo.linkovi[cap]))
-                 || brandInfo.katalog;
-      const linkHtml = link
-        ? ` <a href="${link}" target="_blank" rel="noopener" style="color:var(--accent); font-weight:600; text-decoration:none; white-space:nowrap;">Види ја понудата →</a>`
-        : '';
       modelEl.innerHTML =
-        `<b>${brandInfo.label.split('(')[0].trim()}</b> — ${modelName}` +
-        `<span style="color:var(--muted);"> (извор: ${brandInfo.source})</span>${linkHtml}`;
+        `<b>${modelName}</b>` +
+        `<span style="color:var(--muted);"> · ${brandInfo.source}</span>`;
       modelEl.style.display = 'block';
     } else {
       modelEl.style.display = 'none';
     }
   }
 
-  // Комплетен пакет (PV + батерија) — покажи само ако корисникот нема PV
+  // Стариот приближен блок е заменет со разложен список подолу
+  // (види „ЦЕЛ ПАКЕТ"), кој цените ги зема од серверот, ставка по ставка.
   const pkgEl = document.getElementById('rec-total-package');
-  if (pvMode === 'none') {
+  if (false) {
     const pvKwp = parseFloat(document.getElementById('pv').value) || 0;
     const pvCostEur = pvPriceForKwp(pvKwp);
     const pvCostMkd = pvCostEur * MKD_PER_EUR_PV;
@@ -1414,14 +1465,31 @@ function render(data) {
     const totalPayback = totalMkd / Math.max(1, totalAnnualSavings);
 
     document.getElementById('pkg-breakeven').innerHTML =
-      `Вкупната инвестиција од <b>${formatMKD(totalMkd)} МКД</b> (${formatMKD(totalEur)} €) `
-      + `приближно се отплаќа за <b style="color:var(--sky);">~${totalPayback.toFixed(1)} години</b>, `
-      + `со проценета вкупна годишна заштеда од ~${formatMKD(totalAnnualSavings)} МКД `
-      + `(PV самопотрошувачка + батериска арбитража).`;
+      `<b>${formatMKD(totalMkd)} МКД</b> · отплата ~${totalPayback.toFixed(1)} год`;
 
     pkgEl.style.display = 'block';
   } else {
     pkgEl.style.display = 'none';
+  }
+
+  // ДОДАДЕНО · цел пакет под препораката
+  const paketCard = document.getElementById('paket-card');
+  if (paketCard) {
+    PAKET_BATERIJA = Math.round(best.capacity_kwh) || 0;
+    if (PAKET_BATERIJA > 0) {
+      // Предложена големина панели: да го покрие она што куќата го
+      // троши. Корисникот може да ја смени — батеријата погоре не
+      // зависи од тоа.
+      const godisno = (data.inputs && data.inputs.load) || 10000;
+      const predlog = Math.min(12, Math.max(1,
+        Math.round(godisno / PV_YIELD_KWH_PER_KWP * 2) / 2));
+      const polje = document.getElementById('paket-kwp');
+      if (polje && !polje.dataset.rachno) polje.value = predlog;
+      paketCard.style.display = 'block';
+      osveziPaket();
+    } else {
+      paketCard.style.display = 'none';
+    }
   }
 
   // Warning / Verdict — зависи од цена
@@ -1456,21 +1524,180 @@ function render(data) {
 
 document.getElementById('run').addEventListener('click', runSizing);
 
-// ===== Бренд селектор =====
+// ===== Избор: со или без инвертер =====
 document.getElementById('battery-brand').addEventListener('change', (e) => {
   selectedBrand = e.target.value;
-  const brand = BATTERY_BRANDS[selectedBrand];
   const hint = document.getElementById('brand-hint');
-  if (selectedBrand === 'felicity') {
-    hint.textContent = 'Цени од akumulatori.mk · LiFePO4 48V · 6000+ циклуси · гаранција до 10 год.';
-  } else {
-    hint.textContent = 'Приближни пазарни вредности — за спoредба со реалните.';
-  }
+  hint.textContent = (selectedBrand === 'felicity')
+    ? 'Само батериските модули. Избери го ова ако веќе имаш хибриден инвертер.'
+    : 'Батерија плус хибриден инвертер со доволна моќност за полнење.';
 });
 
 // При отворање на страницата: земи ги цените од config.py (преку /api/ceni)
 vcitajCeniOdServer();
 
+
+/* ═══════════════════════════════════════════════════════════════
+   КАЧУВАЊЕ НА СОПСТВЕН ЧАСОВЕН ПРОФИЛ ОД ЕВН
+   Додадено — ништо постоечко не е сменето.
+   Ако се качи профил, тој се користи наместо сметките.
+   ═══════════════════════════════════════════════════════════════ */
+let EVN_PROFIL_KLUC = null;
+
+(function(){
+  const drop = document.getElementById('evn-drop');
+  const file = document.getElementById('evn-file');
+  const info = document.getElementById('evn-info');
+  if (!drop) return;
+
+  const GRUPI = {
+    struja:    'струјно греење',
+    centralno: 'без струјно греење',
+    niska:     'ниска потрошувачка',
+  };
+  const n = x => Math.round(x).toLocaleString('mk-MK');
+
+  drop.onclick = () => file.click();
+  ['dragover','dragleave','drop'].forEach(ev =>
+    drop.addEventListener(ev, e => {
+      e.preventDefault();
+      drop.style.borderColor = (ev === 'dragover') ? 'var(--accent)' : 'var(--muted)';
+      if (ev === 'drop' && e.dataTransfer.files[0]) kaci(e.dataTransfer.files[0]);
+    }));
+  file.onchange = e => { if (e.target.files[0]) kaci(e.target.files[0]); };
+
+  async function kaci(f){
+    info.innerHTML = '<span style="color:var(--muted);">Читам…</span>';
+    const fd = new FormData();
+    fd.append('fajl', f);
+    try {
+      const r = await fetch(API_URL.replace('/api/sizing','/api/profil'), {
+        method: 'POST', body: fd,
+      });
+      const tekst = await r.text();
+      let d;
+      try { d = JSON.parse(tekst); }
+      catch { throw new Error('Серверот не врати JSON: ' + tekst.slice(0,160)); }
+      if (!r.ok) throw new Error(d.greska || ('грешка ' + r.status));
+
+      EVN_PROFIL_KLUC = d.kluc;
+      drop.innerHTML = '<b style="display:block; color:var(--ink); margin-bottom:3px;">'
+                     + f.name + '</b>' + n(d.kwh_godisno) + ' kWh годишно';
+      info.innerHTML =
+        '<div style="padding:10px 12px; background:rgba(61,220,151,0.08); '
+        + 'border:1px solid rgba(61,220,151,0.25); border-radius:8px;">'
+        + '<b style="color:var(--ink);">Профилот е прифатен.</b><br>'
+        + 'Група: <b style="color:var(--ink);">' + (GRUPI[d.grupa] || d.grupa) + '</b> · '
+        + 'однос зима/лето ' + d.odnos_zima_leto + ' · ' + d.casovi + ' часа<br>'
+        + '<span style="color:var(--muted);">Препознавање: ' + d.sigurnost + '</span>'
+        + (d.ima_paneli
+            ? '<br><span style="color:var(--accent);">Профилот е нето — куќата '
+              + 'веќе има панели, производството е одземено од мерењето.</span>'
+            : '')
+        + (d.celosna_godina ? ''
+            : '<br><span style="color:var(--accent);">Не покрива цела година.</span>')
+        + '<br><a href="#" id="evn-trgni" style="color:var(--muted); font-size:11px;">'
+        + 'Откажи и користи ги сметките</a></div>';
+
+      document.getElementById('evn-trgni').onclick = e => {
+        e.preventDefault();
+        EVN_PROFIL_KLUC = null;
+        file.value = '';
+        info.innerHTML = '';
+        drop.innerHTML = '<b style="display:block; color:var(--ink); margin-bottom:3px;">'
+                       + 'Избери датотека</b>.xlsx од ЕВН';
+      };
+    } catch (err) {
+      EVN_PROFIL_KLUC = null;
+      info.innerHTML = '<span style="color:#FFB3B3;">' + err.message + '</span>';
+    }
+  }
+})();
+
+/* ═══════════════════════════════════════════════════════════════
+   ЦЕЛ ПАКЕТ · ставка по ставка
+   Додадено. Не влијае на пресметката за батеријата — таа веќе е
+   направена погоре, без панели ако корисникот нема.
+   ═══════════════════════════════════════════════════════════════ */
+let PAKET_BATERIJA = 0;
+
+async function osveziPaket(){
+  const card = document.getElementById('paket-card');
+  if (!card || !PAKET_BATERIJA) return;
+
+  const kwp  = parseFloat(document.getElementById('paket-kwp').value) || 0;
+  const krov = document.getElementById('paket-krov').value;
+  const inv  = document.getElementById('paket-invertor').checked ? '1' : '0';
+  const url  = API_URL.replace('/api/sizing', '/api/paket')
+             + `?kwp=${kwp}&kapacitet=${PAKET_BATERIJA}&krov=${krov}&ima_invertor=${inv}`;
+
+  const spisok = document.getElementById('paket-spisok');
+  spisok.innerHTML = '<span style="color:var(--muted); font-size:12px;">Сметам…</span>';
+
+  try {
+    const r = await fetch(url);
+    const t = await r.text();
+    let d;
+    try { d = JSON.parse(t); }
+    catch { throw new Error('Серверот не врати JSON: ' + t.slice(0,140)); }
+    if (!r.ok) throw new Error(d.greska || ('грешка ' + r.status));
+
+    const n = x => Math.round(x).toLocaleString('mk-MK');
+    let html = '<div style="border:1px solid var(--border); border-radius:10px; overflow:hidden;">';
+    let i = 0;
+    for (const [ime, eur] of Object.entries(d.stavki_eur)) {
+      const mkd = d.stavki_mkd[ime];
+      html += `<div style="display:flex; justify-content:space-between; gap:12px;
+                 padding:10px 14px; font-size:13px;
+                 background:${i++ % 2 ? 'transparent' : 'rgba(255,255,255,0.02)'};">
+                 <span style="color:var(--muted);">${ime}</span>
+                 <span style="white-space:nowrap;"><b>${n(eur)} €</b>
+                 <span style="color:var(--muted);"> · ${n(mkd)} МКД</span></span>
+               </div>`;
+    }
+    html += `<div style="display:flex; justify-content:space-between; gap:12px;
+               padding:13px 14px; font-size:14px; font-weight:700;
+               border-top:1px solid var(--border); background:rgba(61,220,151,0.08);">
+               <span>ВКУПНО</span>
+               <span style="white-space:nowrap;">${n(d.vkupno_eur)} €
+               <span style="color:var(--muted); font-weight:400;"> · ${n(d.vkupno_mkd)} МКД</span></span>
+             </div></div>`;
+
+    html += `<div style="margin-top:12px; display:flex; flex-wrap:wrap; gap:8px; font-size:12px;">
+      <span style="background:rgba(255,255,255,0.04); border:1px solid var(--border);
+                   border-radius:20px; padding:5px 13px; color:var(--muted);">
+        Панели <b style="color:var(--ink);">${d.broj_paneli}</b> → <b style="color:var(--ink);">${d.kwp} kWp</b></span>
+      ${d.invertor_kw ? `<span style="background:rgba(255,255,255,0.04); border:1px solid var(--border);
+                   border-radius:20px; padding:5px 13px; color:var(--muted);">
+        Инвертер <b style="color:var(--ink);">${d.invertor_kw} kW</b></span>` : ''}
+      <span style="background:rgba(255,255,255,0.04); border:1px solid var(--border);
+                   border-radius:20px; padding:5px 13px; color:var(--muted);">
+        Батерија <b style="color:var(--ink);">${PAKET_BATERIJA} kWh</b>${
+        d.moduli.length > 1 ? ' (' + d.moduli.join(' + ') + ')' : ''}</span>
+      ${d.godisno_proizvodstvo_kwh ? `<span style="background:rgba(255,255,255,0.04);
+                   border:1px solid var(--border); border-radius:20px; padding:5px 13px; color:var(--muted);">
+        Производство <b style="color:var(--ink);">${n(d.godisno_proizvodstvo_kwh)} kWh/год</b></span>` : ''}
+    </div>`;
+
+    html += `<div class="hint" style="margin-top:12px;">
+      Бројот на панели е заокружен нагоре.</div>`;
+
+    spisok.innerHTML = html;
+  } catch (err) {
+    spisok.innerHTML = '<span style="color:#FFB3B3; font-size:12px;">' + err.message + '</span>';
+  }
+}
+
+(function(){
+  ['paket-kwp','paket-krov','paket-invertor'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', osveziPaket);
+  });
+  const kwpPolje = document.getElementById('paket-kwp');
+  if (kwpPolje) kwpPolje.addEventListener('input', () => {
+    kwpPolje.dataset.rachno = '1';   // корисникот го допре, не го пребришувај
+  });
+})();
 </script>
 
 </body>
