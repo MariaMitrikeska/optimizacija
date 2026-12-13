@@ -543,11 +543,25 @@ def _port_zafaten(port: int) -> bool:
 
 
 if __name__ == "__main__":
+    import os
+
     PORT = 5002
-    if _port_zafaten(PORT):
-        print(f"⚠️  Port {PORT} е зафатен. Ослободи го со:  lsof -ti:{PORT} | xargs kill -9")
+
+    # Со вклучен reloader, Flask пушта ДЕТЕ процес што го врти серверот.
+    # Детето повторно би поминало низ оваа проверка и би го нашло
+    # портот зафатен — од сопствениот родител. Затоа проверката важи
+    # само за првото пуштање.
+    #
+    # WERKZEUG_RUN_MAIN е поставена само во детето.
+    prvo_pustanje = os.environ.get("WERKZEUG_RUN_MAIN") != "true"
+
+    if prvo_pustanje and _port_zafaten(PORT):
+        print(f"Port {PORT} е зафатен. Ослободи го со:  "
+              f"lsof -ti:{PORT} | xargs kill -9")
         raise SystemExit(1)
-    log.info("Стартувам на http://127.0.0.1:%d", PORT)
-    # use_reloader=True: Flask сам се подига штом ќе се смени некој .py
-    # фајл. Без тоа, по секоја измена мораш рачно Ctrl+C и повторно.
+
+    if prvo_pustanje:
+        log.info("Стартувам на http://127.0.0.1:%d", PORT)
+
+    # use_reloader=True: серверот сам се подига штом ќе се смени .py фајл
     app.run(host="127.0.0.1", port=PORT, debug=True, use_reloader=True)
