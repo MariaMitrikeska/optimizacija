@@ -63,6 +63,18 @@ log.info("Готово: сончева година %d · %d часа", _najpoln
 import tempfile
 
 
+# Без ова Flask во debug режим враќа HTML страница со traceback, а
+# страницата очекува JSON — и прелистувачот фрла нејасно
+# „Серверот не врати JSON". Со ова секоја грешка е читлива.
+@app.errorhandler(Exception)
+def site_greski(e):
+    from werkzeug.exceptions import HTTPException
+    if isinstance(e, HTTPException):
+        return jsonify({"greska": f"{e.code} {e.name}", "detali": e.description}), e.code
+    log.exception("Нефатена грешка")
+    return jsonify({"greska": f"{type(e).__name__}: {e}"[:400]}), 500
+
+
 @app.route("/")
 def index():
     """Отвори ја веб-страницата."""
@@ -177,6 +189,114 @@ def paket():
         "kwh_godisno": izv.get("kwh_godisno"),
     }
     return jsonify(r)
+
+
+@app.route("/api/optimum", methods=["POST"])
+def optimum():
+    """Најди ја НАЈДОБРАТА комбинација панели + батерија.
+
+    Истата логика како за батеријата, само на две оски. За секоја
+    комбинација се решава целата година и се пресметува NPV; се враќа
+    онаа со највисок. Инверторот не е одделна одлука — тој следи од
+    моќноста на панелите (`config.INVERTOR_PO_PANELI`).
+
+    ЗОШТО ДВЕ ФАЗИ
+
+    Секоја комбинација со батерија бара 12 месечни LP-а. Седум големини
+    панели × пет батерии = 420 LP-а, што е предолго за веб.
+
+    Затоа прво се бираат панелите БЕЗ батерија — тоа не бара LP воопшто,
+    зашто без батерија нема ниту една одлука да се донесе. Потоа, со
+    избраните панели, се бара батеријата со LP.
+
+    Приближувањето е мало: панелите го определуваат колку вишок има,
+    а батеријата колку од тој вишок се зачувува. Првото скоро не зависи
+    од второто.
+    """
+    import ceni
+
+    p = request.get_json(force=True) or {}
+    krov = p.get("krov") or config.KONSTRUKCIJA_PODRAZBIRANA
+    ima_inv = _bool(p.get("ima_invertor"))
+
+    try:
+        profil, izv = _profil_za_baranje(p)
+    except ValueError as e:
+        return jsonify({"greska": str(e)}), 400
+
+    prazno = BAZA["pv_power_kw"] * 0.0
+    osnova = lp_blokovi.bez_baterija(profil, prazno, 0.0)["trosok_mkd"]
+
+    # ── ФАЗА 1 · панели, без батерија, без LP ──
+    pv_redovi = []
+    for kwp in config.PV_KANDIDATI:
+        c = ceni.presmetaj_cena(kwp, 0, krov, ima_inv)
+        pv = BAZA["pv_power_kw"] * (c["kwp"] / config.PV_KWP)
+        trosok = lp_blokovi.bez_baterija(profil, pv, 0.0)["trosok_mkd"]
+        zasteda = osnova - trosok
+        pv_redovi.append({
+            "kwp_baran": kwp,
+            "kwp": c["kwp"],
+            "broj_paneli": c["broj_paneli"],
+            "invertor_kw": c["invertor_kw"],
+            "investicija_mkd": c["vkupno_mkd"],
+            "proizvodstvo_kwh": round(float(pv.sum())),
+            "godisna_zasteda_mkd": round(zasteda),
+            "npv_mkd": round(_npv(c["vkupno_mkd"], zasteda)),
+            "otplata_godini": _otplata(c["vkupno_mkd"], zasteda),
+        })
+
+    najdobar_pv = max(pv_redovi, key=lambda r: r["npv_mkd"])
+    kwp = najdobar_pv["kwp"]
+    pv = BAZA["pv_power_kw"] * (kwp / config.PV_KWP)
+    trosok_pv = osnova - najdobar_pv["godisna_zasteda_mkd"]
+
+    # ── ФАЗА 2 · батерија, со избраните панели ──
+    bat_redovi = []
+    for kap in [0] + list(config.BATERII_VEB):
+        if kap == 0:
+            trosok = trosok_pv
+            dopolnitelno = 0.0
+        else:
+            trosok = lp_blokovi.optimiziraj_po_meseci(profil, pv, kap, 0.0)["trosok_mkd"]
+            dopolnitelno = ceni.cena_baterija_eur(kap) * config.MKD_PER_EUR
+
+        vkupna_inv = najdobar_pv["investicija_mkd"] + dopolnitelno
+        zasteda = osnova - trosok
+        bat_redovi.append({
+            "kapacitet_kwh": kap,
+            "dopolnitelna_investicija_mkd": round(dopolnitelno),
+            "vkupna_investicija_mkd": round(vkupna_inv),
+            "godisna_zasteda_mkd": round(zasteda),
+            "npv_mkd": round(_npv(vkupna_inv, zasteda)),
+            "otplata_godini": _otplata(vkupna_inv, zasteda),
+        })
+
+    najdobar = max(bat_redovi, key=lambda r: r["npv_mkd"])
+
+    # Разложена цена на победничката комбинација
+    cena = ceni.presmetaj_cena(kwp, najdobar["kapacitet_kwh"], krov, ima_inv)
+
+    return jsonify({
+        "profil": izv,
+        "trosok_bez_nisto_mkd": round(osnova),
+        "pv_kandidati": pv_redovi,
+        "baterii": bat_redovi,
+        "preporaka": {
+            "kwp": kwp,
+            "broj_paneli": najdobar_pv["broj_paneli"],
+            "invertor_kw": najdobar_pv["invertor_kw"],
+            "kapacitet_kwh": najdobar["kapacitet_kwh"],
+            "investicija_mkd": najdobar["vkupna_investicija_mkd"],
+            "godisna_zasteda_mkd": najdobar["godisna_zasteda_mkd"],
+            "otplata_godini": najdobar["otplata_godini"],
+            "npv_mkd": najdobar["npv_mkd"],
+            "stavki_eur": cena["stavki_eur"],
+            "stavki_mkd": cena["stavki_mkd"],
+            "vkupno_eur": cena["vkupno_eur"],
+            "se_isplati": najdobar["npv_mkd"] > 0,
+        },
+    })
 
 
 def _otplata(investicija: float, zasteda: float, max_godini: int = 40):
