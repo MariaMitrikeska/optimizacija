@@ -9,11 +9,13 @@
   :root{
     /* Подлабока основа со благ модар тон — картичките излегуваат
        понапред, а текстот е помек за очи од чистото бело. */
-    --bg:#0B1A2B; --surface:#14273D; --surface2:#0F2033; --surface3:#1B3149;
-    --ink:#F2F6FA; --muted:#9DB2C9; --dim:#5E7490;
-    --accent:#FFB82E; --accent-soft:rgba(255,184,46,0.12);
-    --mint:#45DDA0; --mint-soft:rgba(69,221,160,0.12);
-    --rose:#FF7E85; --sky:#45C8E0; --violet:#A68BF0;
+    --bg:#0A1626; --surface:#142539; --surface2:#0F1E30; --surface3:#1C3049;
+    --ink:#F4F8FC; --muted:#A3B8CF; --dim:#64799A;
+    /* потопла, помека жолта — поблиску до мед отколку до неон */
+    --accent:#FBBF24; --accent-2:#FCD34D; --accent-deep:#E09B0B;
+    --accent-soft:rgba(251,191,36,0.13);
+    --mint:#34D399; --mint-soft:rgba(52,211,153,0.12);
+    --rose:#FB7185; --sky:#38BDF8; --violet:#A78BFA;
     --border:rgba(255,255,255,0.08);
     --border-soft:rgba(255,255,255,0.04);
     --r:14px; --r-sm:10px;
@@ -24,7 +26,7 @@
     margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
     /* благ светлосен акцент горе лево, да не е рамна плоча */
     background:
-      radial-gradient(1100px 520px at 12% -8%, rgba(255,184,46,0.07), transparent 62%),
+      radial-gradient(1200px 560px at 10% -10%, rgba(251,191,36,0.085), transparent 64%),
       radial-gradient(900px 480px at 92% 4%, rgba(69,221,160,0.05), transparent 60%),
       var(--bg);
     background-attachment:fixed;
@@ -117,18 +119,18 @@
     border:1px solid var(--border); color:var(--ink); border-radius:8px; cursor:pointer;
     font-size:12px; font-family:inherit; transition:all 0.15s;
   }
-  .preset-btn:hover{border-color:var(--accent); background:rgba(255,184,28,0.1)}
+  .preset-btn:hover{border-color:var(--accent); background:rgba(251,191,36,0.1)}
   .preset-btn.active{background:var(--accent); color:var(--bg); border-color:var(--accent); font-weight:600}
   .run-btn{
     width:100%; padding:15px; color:#10233A;
-    background:linear-gradient(135deg, #FFC95A, var(--accent));
+    background:linear-gradient(135deg, var(--accent-2), var(--accent-deep));
     border:none; border-radius:12px; font-size:15px; font-weight:700; cursor:pointer;
     font-family:inherit; margin-top:10px; letter-spacing:0.2px;
-    box-shadow:0 6px 18px rgba(255,184,46,0.22);
+    box-shadow:0 6px 20px rgba(251,191,36,0.26);
     transition:transform .15s, box-shadow .15s, filter .15s;
   }
   .run-btn:hover{filter:brightness(1.05); transform:translateY(-1px);
-    box-shadow:0 10px 26px rgba(255,184,46,0.3)}
+    box-shadow:0 12px 30px rgba(251,191,36,0.36)}
   .run-btn:active{transform:translateY(0)}
   .run-btn:disabled{opacity:0.5; cursor:wait; transform:none}
 
@@ -190,7 +192,7 @@
   th{color:var(--muted); font-weight:600; text-transform:uppercase; font-size:11px; letter-spacing:0.6px}
   td:first-child, th:first-child{text-align:left}
   tbody tr:hover{background:rgba(255,255,255,0.02)}
-  tr.highlight{background:rgba(255,184,28,0.08)}
+  tr.highlight{background:rgba(251,191,36,0.08)}
   tr.highlight td{color:var(--accent); font-weight:600}
 
   .status{
@@ -199,11 +201,11 @@
     display:none;
   }
   .status.show{display:block}
-  .status.error{background:rgba(255,107,107,0.1); border-color:var(--rose); color:#FFB3B3}
+  .status.error{background:rgba(251,113,133,0.1); border-color:var(--rose); color:#FDA4AF}
   .status.loading{color:var(--accent)}
 
   .spin{
-    display:inline-block; width:12px; height:12px; border:2px solid rgba(255,184,28,0.3);
+    display:inline-block; width:12px; height:12px; border:2px solid rgba(251,191,36,0.3);
     border-top-color:var(--accent); border-radius:50%; animation:spin 0.8s linear infinite;
     vertical-align:middle; margin-right:8px;
   }
@@ -437,25 +439,25 @@
 
       <!-- ДОДАДЕНО · цел пакет, ставка по ставка -->
       <div id="paket-card" class="chart-card" style="display:none; margin-bottom:20px; padding:22px 26px;">
-        <div style="font-size:11px; color:var(--accent); text-transform:uppercase; letter-spacing:1px; margin-bottom:4px;">Ако сакаш и панели</div>
-        <h3 style="font-size:15px; margin-bottom:6px;">Цел пакет · што сè треба да се купи</h3>
-        <div class="hint" style="margin-bottom:16px;">
+        <div id="paket-kapa" style="font-size:11px; color:var(--accent); text-transform:uppercase; letter-spacing:1px; margin-bottom:4px;">Ако сакаш и панели</div>
+        <h3 id="paket-naslov" style="font-size:15px; margin-bottom:6px;">Цел пакет · што сè треба да се купи</h3>
+        <div class="hint" id="paket-pod" style="margin-bottom:16px;">
           Одвоено од препораката за батеријата погоре.
         </div>
         <div style="display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; margin-bottom:16px;">
-          <div>
+          <div id="paket-kwp-polje">
             <label style="font-size:11px; color:var(--muted);">Панели (kWp)</label>
             <input id="paket-kwp" type="number" value="5" min="0" max="12" step="0.5"
                    style="width:100px; padding:8px 10px; background:rgba(255,255,255,0.04); color:var(--ink); border:1px solid var(--border); border-radius:8px;">
           </div>
-          <div>
+          <div id="paket-krov-polje">
             <label style="font-size:11px; color:var(--muted);">Кров</label>
             <select id="paket-krov" style="padding:8px 10px; background:rgba(255,255,255,0.04); color:var(--ink); border:1px solid var(--border); border-radius:8px;">
               <option value="kjeramida">Керамида</option>
               <option value="lim">Лим</option>
             </select>
           </div>
-          <label style="display:flex; align-items:center; gap:7px; font-size:12px; color:var(--muted); padding-bottom:9px; cursor:pointer;">
+          <label id="paket-inv-polje" style="display:flex; align-items:center; gap:7px; font-size:12px; color:var(--muted); padding-bottom:9px; cursor:pointer;">
             <input id="paket-invertor" type="checkbox" style="margin:0;"> Веќе имам хибриден инвертер
           </label>
         </div>
@@ -466,15 +468,15 @@
       <div id="compare-card" class="chart-card" style="margin-bottom:20px; padding:22px 26px;">
         <h3 style="font-size:15px; margin-bottom:16px;">Без батерија наспроти со батерија</h3>
         <div class="compare-grid">
-          <div style="padding:18px 20px; background:rgba(255,107,107,0.08); border:1px solid rgba(255,107,107,0.2); border-radius:12px;">
+          <div style="padding:18px 20px; background:rgba(251,113,133,0.08); border:1px solid rgba(251,113,133,0.2); border-radius:12px;">
             <div style="font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:0.8px; margin-bottom:8px;">Без батерија</div>
-            <div style="font-size:22px; font-weight:700; color:#FFB3B3; line-height:1.2;"><span id="cmp-no-cost">—</span> <span style="font-size:13px; color:var(--muted); font-weight:400;">МКД/год</span></div>
+            <div style="font-size:22px; font-weight:700; color:#FDA4AF; line-height:1.2;"><span id="cmp-no-cost">—</span> <span style="font-size:13px; color:var(--muted); font-weight:400;">МКД/год</span></div>
             <div style="font-size:12px; color:var(--muted); margin-top:6px;">годишна сметка</div>
           </div>
           <div class="compare-arrow" style="text-align:center; font-size:24px; color:var(--accent);">→</div>
-          <div style="padding:18px 20px; background:rgba(61,220,151,0.08); border:1px solid rgba(61,220,151,0.25); border-radius:12px;">
+          <div style="padding:18px 20px; background:rgba(52,211,153,0.08); border:1px solid rgba(52,211,153,0.25); border-radius:12px;">
             <div style="font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:0.8px; margin-bottom:8px;">Со препорачана батерија (<span id="cmp-best-cap">—</span> kWh)</div>
-            <div style="font-size:22px; font-weight:700; color:#3DDC97; line-height:1.2;"><span id="cmp-with-cost">—</span> <span style="font-size:13px; color:var(--muted); font-weight:400;">МКД/год</span></div>
+            <div style="font-size:22px; font-weight:700; color:#34D399; line-height:1.2;"><span id="cmp-with-cost">—</span> <span style="font-size:13px; color:var(--muted); font-weight:400;">МКД/год</span></div>
             <div style="font-size:12px; color:var(--muted); margin-top:6px;">заштеда: <b id="cmp-save" style="color:var(--mint);">—</b> МКД/год (<span id="cmp-save-pct">—</span>%)</div>
           </div>
         </div>
@@ -530,16 +532,16 @@
           Батерија од <span id="tl-best-cap">—</span> kWh
         </div>
         <div class="chart-wrap" style="height:280px;"><canvas id="chart-timeline"></canvas></div>
-        <div id="tl-insight" style="margin-top:14px; padding:12px 14px; background:rgba(61,220,151,0.06); border-radius:8px; font-size:12.5px; line-height:1.6; color:var(--muted);"></div>
+        <div id="tl-insight" style="margin-top:14px; padding:12px 14px; background:rgba(52,211,153,0.06); border-radius:8px; font-size:12.5px; line-height:1.6; color:var(--muted);"></div>
       </div>
 
       <!-- ФИНАЛНА ПРЕПОРАКА — персонализирана
            (JS ја преместува во #rec-slot на врвот при секоја пресметка) -->
-      <div id="final-rec" style="margin-top:24px; background:linear-gradient(135deg, rgba(255,184,28,0.12) 0%, rgba(61,220,151,0.08) 100%); border:2px solid var(--accent); border-radius:18px; padding:28px 32px; position:relative; overflow:hidden;">
+      <div id="final-rec" style="margin-top:24px; background:linear-gradient(135deg, rgba(251,191,36,0.12) 0%, rgba(52,211,153,0.08) 100%); border:2px solid var(--accent); border-radius:18px; padding:28px 32px; position:relative; overflow:hidden;">
                 <div style="font-size:12px; color:var(--accent); text-transform:uppercase; letter-spacing:1.4px; font-weight:700; margin-bottom:8px;">Твоја персонализирана препорака</div>
         <h2 id="rec-headline" style="margin:0 0 14px; font-size:28px; font-weight:700; line-height:1.2; color:var(--ink);">—</h2>
         <div id="rec-reasoning" style="font-size:14.5px; line-height:1.7; color:var(--muted); margin-bottom:18px;">—</div>
-        <div id="rec-model" style="display:none; font-size:13px; padding:10px 14px; margin-bottom:18px; background:rgba(255,184,28,0.07); border:1px solid rgba(255,184,28,0.25); border-radius:8px; color:var(--ink);"></div>
+        <div id="rec-model" style="display:none; font-size:13px; padding:10px 14px; margin-bottom:18px; background:rgba(251,191,36,0.07); border:1px solid rgba(251,191,36,0.25); border-radius:8px; color:var(--ink);"></div>
         <div id="rec-stats" class="rec-stats-grid">
           <div style="background:rgba(0,0,0,0.25); padding:14px 16px; border-radius:10px; border-left:3px solid var(--accent);">
             <div style="font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:0.8px; margin-bottom:4px;">Препорачан капацитет</div>
@@ -905,7 +907,9 @@ document.querySelectorAll('.pv-tab').forEach(tab =>
 
 // Кога се менува load во „Немам PV" mode → пресметај повторно
 document.getElementById('load').addEventListener('input', () => {
-  if (pvMode === 'none') recomputePvRecommendation();
+  if (typeof paketLice === 'function') paketLice();
+  if (typeof osveziPaket === 'function'
+      && typeof PAKET_BATERIJA !== 'undefined' && PAKET_BATERIJA) osveziPaket();
 });
 
 // Валидација: домаќинство не смее да внесе PV над законскиот лимит
@@ -994,8 +998,8 @@ function mkChart(id, label, color) {
       responsive:true, maintainAspectRatio:false,
       plugins:{legend:{display:false}},
       scales:{
-        x:{ticks:{color:'#A9B7D0'}, grid:{display:false}},
-        y:{ticks:{color:'#A9B7D0'}, grid:{color:'rgba(255,255,255,0.05)'}}
+        x:{ticks:{color:'#A3B8CF'}, grid:{display:false}},
+        y:{ticks:{color:'#A3B8CF'}, grid:{color:'rgba(255,255,255,0.05)'}}
       }
     }
   });
@@ -1205,17 +1209,17 @@ function render(data) {
     const npv = optRow.npv_10yr_mkd;
     const payb = optRow.payback_years;
     let msg = '';
-    let bg = 'rgba(61,220,151,0.08)', border = 'rgba(61,220,151,0.25)', color = '#3DDC97';
+    let bg = 'rgba(52,211,153,0.08)', border = 'rgba(52,211,153,0.25)', color = '#34D399';
     if (save > 0 && npv > 0) {
       msg = `<b>Се исплати.</b> ${optCap} kWh · заштеда ${formatMKD(save)} МКД/год `
           + `(${savePct.toFixed(1)}%) · отплата ~${payb ? payb.toFixed(1) : '—'} год`;
     } else if (save > 0 && npv <= 0) {
       msg = `<b>Ја намалува сметката, но не се отплаќа.</b> `
           + `Заштеда ${formatMKD(save)} МКД/год · NPV ${formatMKD(npv)} МКД`;
-      bg = 'rgba(255,184,28,0.08)'; border = 'rgba(255,184,28,0.3)'; color = '#FFB81C';
+      bg = 'rgba(251,191,36,0.08)'; border = 'rgba(251,191,36,0.3)'; color = '#FBBF24';
     } else {
       msg = `<b>Нема значајна заштеда.</b>`;
-      bg = 'rgba(255,107,107,0.08)'; border = 'rgba(255,107,107,0.25)'; color = '#FF6B6B';
+      bg = 'rgba(251,113,133,0.08)'; border = 'rgba(251,113,133,0.25)'; color = '#FB7185';
     }
     const v = document.getElementById('cmp-verdict');
     v.style.background = bg; v.style.border = `1px solid ${border}`; v.style.color = color;
@@ -1231,10 +1235,10 @@ function render(data) {
   const selfData = rows.map(r => r.self_consumption_pct);
 
   const specs = [
-    ['chart-payback', 'Отплата (год)', '#FFB81C', paybackData],
+    ['chart-payback', 'Отплата (год)', '#FBBF24', paybackData],
     ['chart-npv',     'NPV (МКД)',      '#4CC2FF', npvData],
-    ['chart-savings', 'Заштеда (МКД)',  '#3DDC97', saveData],
-    ['chart-self',    'Само-потр. (%)', '#FF6B6B', selfData],
+    ['chart-savings', 'Заштеда (МКД)',  '#34D399', saveData],
+    ['chart-self',    'Само-потр. (%)', '#FB7185', selfData],
   ];
   specs.forEach(([id, label, color, d]) => {
     if (charts[id]) charts[id].destroy();
@@ -1316,10 +1320,10 @@ function render(data) {
       labels: tlLabels,
       datasets: [
         { label: 'Кумулативна заштеда', data: cumSave,
-          borderColor: '#3DDC97', backgroundColor: 'rgba(61,220,151,0.15)',
-          fill: true, tension: 0.1, borderWidth: 3, pointRadius: 3, pointBackgroundColor: '#3DDC97' },
+          borderColor: '#34D399', backgroundColor: 'rgba(52,211,153,0.15)',
+          fill: true, tension: 0.1, borderWidth: 3, pointRadius: 3, pointBackgroundColor: '#34D399' },
         { label: 'Инвестиција (цена на батерија)', data: invLine,
-          borderColor: '#FF6B6B', borderDash: [8, 6], borderWidth: 2, fill: false, pointRadius: 0 }
+          borderColor: '#FB7185', borderDash: [8, 6], borderWidth: 2, fill: false, pointRadius: 0 }
       ]
     },
     options: {
@@ -1330,8 +1334,8 @@ function render(data) {
         tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${formatMKD(ctx.raw)} МКД` } }
       },
       scales: {
-        x: { ticks: { color: '#A9B7D0' }, grid: { display: false } },
-        y: { ticks: { color: '#A9B7D0', callback: v => formatMKD(v) + ' МКД' },
+        x: { ticks: { color: '#A3B8CF' }, grid: { display: false } },
+        y: { ticks: { color: '#A3B8CF', callback: v => formatMKD(v) + ' МКД' },
              grid: { color: 'rgba(255,255,255,0.05)' } }
       }
     }
@@ -1379,19 +1383,19 @@ function render(data) {
   if (effPB < 8) {
     verdictKind = 'green';
     verdictText = `<b>Се исплати.</b> Отплата ~${effPB.toFixed(1)} год · NPV ${formatMKD(best.npv_10yr_mkd)} МКД`;
-    verdictColor = '#3DDC97'; verdictBg = 'rgba(61,220,151,0.1)'; verdictBorder = 'rgba(61,220,151,0.3)';
+    verdictColor = '#34D399'; verdictBg = 'rgba(52,211,153,0.1)'; verdictBorder = 'rgba(52,211,153,0.3)';
   } else if (effPB < 12) {
     verdictKind = 'yellow';
     verdictText = `<b>Гранично.</b> Отплата ~${effPB.toFixed(1)} год — долго, но во рок на гаранција`;
-    verdictColor = '#FFB81C'; verdictBg = 'rgba(255,184,28,0.1)'; verdictBorder = 'rgba(255,184,28,0.3)';
+    verdictColor = '#FBBF24'; verdictBg = 'rgba(251,191,36,0.1)'; verdictBorder = 'rgba(251,191,36,0.3)';
   } else if (effPB <= 16) {
     verdictKind = 'orange';
     verdictText = `<b>Се враќа за ~${effPB.toFixed(1)} год</b> — надвор од гаранцијата`;
-    verdictColor = '#FF9F40'; verdictBg = 'rgba(255,159,64,0.1)'; verdictBorder = 'rgba(255,159,64,0.3)';
+    verdictColor = '#FB923C'; verdictBg = 'rgba(251,146,60,0.1)'; verdictBorder = 'rgba(251,146,60,0.3)';
   } else {
     verdictKind = 'red';
     verdictText = `<b>Не се исплати.</b> ${isFinite(effPB) ? 'Отплата ~' + effPB.toFixed(1) + ' год' : 'Никогаш не се враќа'}`;
-    verdictColor = '#FF6B6B'; verdictBg = 'rgba(255,107,107,0.1)'; verdictBorder = 'rgba(255,107,107,0.3)';
+    verdictColor = '#FB7185'; verdictBg = 'rgba(251,113,133,0.1)'; verdictBorder = 'rgba(251,113,133,0.3)';
   }
 
   // Headline — СЕКОГАШ ист без оглед на цената (capacity е техничка препорака)
@@ -1584,8 +1588,8 @@ let EVN_PROFIL_KLUC = null;
       drop.innerHTML = '<b style="display:block; color:var(--ink); margin-bottom:3px;">'
                      + f.name + '</b>' + n(d.kwh_godisno) + ' kWh годишно';
       info.innerHTML =
-        '<div style="padding:10px 12px; background:rgba(61,220,151,0.08); '
-        + 'border:1px solid rgba(61,220,151,0.25); border-radius:8px;">'
+        '<div style="padding:10px 12px; background:rgba(52,211,153,0.08); '
+        + 'border:1px solid rgba(52,211,153,0.25); border-radius:8px;">'
         + '<b style="color:var(--ink);">Профилот е прифатен.</b><br>'
         + 'Група: <b style="color:var(--ink);">' + (GRUPI[d.grupa] || d.grupa) + '</b> · '
         + 'однос зима/лето ' + d.odnos_zima_leto + ' · ' + d.casovi + ' часа<br>'
@@ -1609,7 +1613,7 @@ let EVN_PROFIL_KLUC = null;
       };
     } catch (err) {
       EVN_PROFIL_KLUC = null;
-      info.innerHTML = '<span style="color:#FFB3B3;">' + err.message + '</span>';
+      info.innerHTML = '<span style="color:#FDA4AF;">' + err.message + '</span>';
     }
   }
 })();
@@ -1619,15 +1623,41 @@ let EVN_PROFIL_KLUC = null;
    Додадено. Не влијае на пресметката за батеријата — таа веќе е
    направена погоре, без панели ако корисникот нема.
    ═══════════════════════════════════════════════════════════════ */
-let PAKET_BATERIJA = 0;
+var PAKET_BATERIJA = 0;   // var намерно: се чита и од поран скрипт-блок
+
+function MODE_PV(){ return (typeof pvMode !== 'undefined' && pvMode === 'have') ? 'imam' : 'nemam'; }
+
+function paketLice(){
+  const imam = (MODE_PV() === 'imam');
+  const pok = (id, vidliv) => {
+    const e = document.getElementById(id);
+    if (e) e.style.display = vidliv ? '' : 'none';
+  };
+  pok('paket-kwp-polje', !imam);
+  pok('paket-krov-polje', !imam);
+  pok('paket-inv-polje', !imam);
+  document.getElementById('paket-kapa').textContent =
+    imam ? 'Што чини' : 'Ако сакаш и панели';
+  document.getElementById('paket-naslov').textContent =
+    imam ? 'Цена на батеријата' : 'Цел пакет · што сè треба да се купи';
+  document.getElementById('paket-pod').textContent =
+    imam ? 'Твоите панели веќе постојат — тука е само батеријата.'
+         : 'Одвоено од препораката за батеријата погоре.';
+}
 
 async function osveziPaket(){
   const card = document.getElementById('paket-card');
   if (!card || !PAKET_BATERIJA) return;
+  paketLice();
 
-  const kwp  = parseFloat(document.getElementById('paket-kwp').value) || 0;
+  // Ако корисникот ВЕЌЕ има панели, пакетот е само батеријата —
+  // нема што да се купува од панели. Ако нема, тука се димензионира
+  // и ПВ системот, одвоено од препораката за батеријата погоре.
+  const imaPaneli = (MODE_PV() === 'imam');
+  const kwp = imaPaneli ? 0
+            : (parseFloat(document.getElementById('paket-kwp').value) || 0);
   const krov = document.getElementById('paket-krov').value;
-  const inv  = document.getElementById('paket-invertor').checked ? '1' : '0';
+  const inv  = (imaPaneli || document.getElementById('paket-invertor').checked) ? '1' : '0';
   const url  = API_URL.replace('/api/sizing', '/api/paket')
              + `?kwp=${kwp}&kapacitet=${PAKET_BATERIJA}&krov=${krov}&ima_invertor=${inv}`;
 
@@ -1657,7 +1687,7 @@ async function osveziPaket(){
     }
     html += `<div style="display:flex; justify-content:space-between; gap:12px;
                padding:13px 14px; font-size:14px; font-weight:700;
-               border-top:1px solid var(--border); background:rgba(61,220,151,0.08);">
+               border-top:1px solid var(--border); background:rgba(52,211,153,0.08);">
                <span>ВКУПНО</span>
                <span style="white-space:nowrap;">${n(d.vkupno_eur)} €
                <span style="color:var(--muted); font-weight:400;"> · ${n(d.vkupno_mkd)} МКД</span></span>
@@ -1684,7 +1714,7 @@ async function osveziPaket(){
 
     spisok.innerHTML = html;
   } catch (err) {
-    spisok.innerHTML = '<span style="color:#FFB3B3; font-size:12px;">' + err.message + '</span>';
+    spisok.innerHTML = '<span style="color:#FDA4AF; font-size:12px;">' + err.message + '</span>';
   }
 }
 
