@@ -2140,6 +2140,84 @@ function optTabela(naslov, redovi, najdobar, kolonki, kluc){
     });
   });
 })();
+
+/* ═══════════════════════════════════════════════════════════════
+   ЖИВ ОПИС · годишната потрошувачка се пресметува веднаш
+   Штом корисникот ќе ги внесе сметките, страницата прашува колку
+   е тоа годишно и во која група паѓа. Нема LP, трае милисекунди.
+   ═══════════════════════════════════════════════════════════════ */
+(function(){
+  const polja = ['smetka-mart','smetka-juni','smetka-septemvri',
+                 'smetka-dekemvri','greenje','load'];
+  const GRUPI = { struja:'струјно греење', centralno:'без струјно греење',
+                  niska:'ниска потрошувачка' };
+  const n = x => Math.round(x).toLocaleString('mk-MK');
+  let tajmer = null, poslednoTelo = null;
+
+  async function osvezi(){
+    const telo = vlezPotrosuvacka();
+
+    // Без барем една сметка нема што да се прашува
+    const imaSmetki = Object.values(telo.smetki || {}).some(v => v > 0);
+    if (!imaSmetki && !telo.profil_kluc && !telo.load) return;
+
+    const potpis = JSON.stringify([telo.smetki, telo.greenje,
+                                   telo.load, telo.profil_kluc]);
+    if (potpis === poslednoTelo) return;
+    poslednoTelo = potpis;
+
+    const prikaz = document.getElementById('load-prikaz');
+    const hint   = document.getElementById('load-hint');
+    if (prikaz) prikaz.style.opacity = '.45';
+
+    try {
+      const r = await fetch(API_URL.replace('/api/sizing','/api/opis'), {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify(telo),
+      });
+      if (!r.ok) return;
+      const d = await r.json();
+      if (!d.kwh_godisno) return;
+
+      if (prikaz) prikaz.textContent = n(d.kwh_godisno);
+      document.getElementById('load').value = Math.round(d.kwh_godisno);
+      if (hint) {
+        hint.innerHTML = (d.izvor || 'сметки')
+          + (d.grupa ? ' · група: <b style="color:var(--ink);">'
+                       + (GRUPI[d.grupa] || d.grupa) + '</b>' : '')
+          + (d.odnos_zima_leto ? ' · зима/лето ' + d.odnos_zima_leto : '');
+      }
+      // несовпаѓање со одговорот за греење — се кажува веднаш
+      const stara = document.getElementById('opis-poraka');
+      if (stara) stara.remove();
+      if (d.poraka) {
+        const div = document.createElement('div');
+        div.id = 'opis-poraka';
+        div.style.cssText = 'margin-top:8px; padding:10px 12px; border-radius:8px;'
+          + 'background:rgba(251,191,36,0.08); border-left:3px solid var(--accent);'
+          + 'font-size:11.5px; color:var(--muted); line-height:1.5;';
+        div.textContent = d.poraka;
+        hint.parentNode.appendChild(div);
+      }
+    } catch (e) {
+      /* тивко — ова е само помош, не пречи на пресметката */
+    } finally {
+      if (prikaz) prikaz.style.opacity = '1';
+    }
+  }
+
+  polja.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const dogadjaj = (el.tagName === 'SELECT') ? 'change' : 'input';
+    el.addEventListener(dogadjaj, () => {
+      clearTimeout(tajmer);
+      tajmer = setTimeout(osvezi, 350);   // да не прашува на секоја буква
+    });
+  });
+
+  osvezi();
+})();
 </script>
 
 </body>

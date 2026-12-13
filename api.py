@@ -24,6 +24,7 @@ from pathlib import Path
 from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
 
+import numpy as np
 import pandas as pd
 
 import config
@@ -127,6 +128,29 @@ def ceni():
             "vt_udel": config.VT_UDEL,
         },
     })
+
+
+@app.route("/api/opis", methods=["POST"])
+def opis():
+    """Брз опис на потрошувачката, без никаква оптимизација.
+
+    Страницата го вика ова штом корисникот ќе ги внесе сметките, за
+    веднаш да види колку троши годишно и во која група паѓа. Нема LP
+    тука — само претворање на сметките во kWh и избор на облик, што
+    трае милисекунди.
+    """
+    p = request.get_json(force=True) or {}
+    try:
+        profil, izv = _profil_za_baranje(p)
+    except ValueError as e:
+        return jsonify({"greska": str(e)}), 400
+
+    lok = profil.index.tz_convert(config.TIMEZONE)
+    po_mesec = profil.groupby(np.asarray(lok.month)).sum().round(0)
+
+    izv["po_mesec"] = {int(k): int(v) for k, v in po_mesec.items()}
+    izv["kwh_godisno"] = round(float(profil.sum()))
+    return jsonify(izv)
 
 
 @app.route("/api/paket", methods=["POST"])

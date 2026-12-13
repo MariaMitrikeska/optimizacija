@@ -363,12 +363,15 @@ def _():
     ruti = dict()
     for pat, met in re.findall(r'@app\.route\("([^"]+)"(?:,\s*methods=\[([^\]]+)\])?\)', api):
         ruti[pat] = (met or "GET").replace('"', "").replace("'", "")
-    for kraj in ("/api/sizing", "/api/paket", "/api/optimum", "/api/profil", "/api/ceni"):
+    for kraj in ("/api/sizing", "/api/paket", "/api/optimum",
+                 "/api/profil", "/api/opis", "/api/ceni"):
         assert kraj in ruti, f"фали рута {kraj}"
     # страницата ги вика сите преку POST освен /api/ceni
-    for kraj in ("/api/sizing", "/api/paket", "/api/optimum", "/api/profil"):
+    for kraj in ("/api/sizing", "/api/paket", "/api/optimum",
+                 "/api/profil", "/api/opis"):
         assert "POST" in ruti[kraj], f"{kraj} не е POST"
-    assert "/api/optimum" in html, "страницата не го вика /api/optimum"
+    for kraj in ("/api/optimum", "/api/opis"):
+        assert kraj in html, f"страницата не го вика {kraj}"
 
 
 print("\n" + "=" * 56)
