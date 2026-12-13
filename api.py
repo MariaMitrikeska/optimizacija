@@ -63,6 +63,23 @@ log.info("Готово: сончева година %d · %d часа", _najpoln
 import tempfile
 
 
+def _bool(x) -> bool:
+    """Вредност од формулар или JSON → True/False."""
+    if isinstance(x, bool):
+        return x
+    return str(x).strip().lower() in ("1", "true", "да", "yes", "on")
+
+
+def _broj(x):
+    """Вредност → float, или None ако не е број."""
+    if x in (None, "", "null"):
+        return None
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return None
+
+
 # Без ова Flask во debug режим враќа HTML страница со traceback, а
 # страницата очекува JSON — и прелистувачот фрла нејасно
 # „Серверот не врати JSON". Со ова секоја грешка е читлива.
@@ -531,4 +548,6 @@ if __name__ == "__main__":
         print(f"⚠️  Port {PORT} е зафатен. Ослободи го со:  lsof -ti:{PORT} | xargs kill -9")
         raise SystemExit(1)
     log.info("Стартувам на http://127.0.0.1:%d", PORT)
-    app.run(host="127.0.0.1", port=PORT, debug=True, use_reloader=False)
+    # use_reloader=True: Flask сам се подига штом ќе се смени некој .py
+    # фајл. Без тоа, по секоја измена мораш рачно Ctrl+C и повторно.
+    app.run(host="127.0.0.1", port=PORT, debug=True, use_reloader=True)

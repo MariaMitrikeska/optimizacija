@@ -327,6 +327,50 @@ def _():
     assert config.FEED_IN == 0.0, config.FEED_IN
 
 
+print("\n8 · API")
+
+
+@test("нема недефинирани имиња во api.py")
+def _():
+    import ast, builtins, pathlib
+    src = pathlib.Path("api.py").read_text()
+    t = ast.parse(src)
+    dek = set()
+    for n in ast.walk(t):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            dek.add(n.name)
+        elif isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store):
+            dek.add(n.id)
+        elif isinstance(n, ast.Import):
+            for a in n.names:
+                dek.add((a.asname or a.name).split(".")[0])
+        elif isinstance(n, ast.ImportFrom):
+            for a in n.names:
+                dek.add(a.asname or a.name)
+        elif isinstance(n, ast.arg):
+            dek.add(n.arg)
+    koristeni = {n.id for n in ast.walk(t)
+                 if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+    fali = sorted(koristeni - dek - set(dir(builtins)) - {"__file__"})
+    assert not fali, fali
+
+
+@test("сите рути што страницата ги вика постојат со точен метод")
+def _():
+    import re, pathlib
+    api = pathlib.Path("api.py").read_text()
+    html = pathlib.Path("index.html").read_text()
+    ruti = dict()
+    for pat, met in re.findall(r'@app\.route\("([^"]+)"(?:,\s*methods=\[([^\]]+)\])?\)', api):
+        ruti[pat] = (met or "GET").replace('"', "").replace("'", "")
+    for kraj in ("/api/sizing", "/api/paket", "/api/optimum", "/api/profil", "/api/ceni"):
+        assert kraj in ruti, f"фали рута {kraj}"
+    # страницата ги вика сите преку POST освен /api/ceni
+    for kraj in ("/api/sizing", "/api/paket", "/api/optimum", "/api/profil"):
+        assert "POST" in ruti[kraj], f"{kraj} не е POST"
+    assert "/api/optimum" in html, "страницата не го вика /api/optimum"
+
+
 print("\n" + "=" * 56)
 print(f"ПОМИНАА {len(OK)} · ПАДНАА {len(PAD)}")
 if PAD:
