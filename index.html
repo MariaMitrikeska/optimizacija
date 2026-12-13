@@ -359,7 +359,11 @@
           <button type="button" class="pv-size-btn" data-kwp="custom" style="padding:8px 4px; font-size:11px; font-family:inherit; background:rgba(255,255,255,0.04); color:var(--muted); border:1px solid var(--border); border-radius:6px; cursor:pointer;">Друго…</button>
         </div>
         <input id="pv" type="number" value="5" min="0" max="500" step="0.5">
-        <div class="hint">Цена ~ <b><span id="pv-have-price-eur">3.500</span> €</b> (≈ <span id="pv-have-price-mkd">215.250</span> МКД турнкеy)</div>
+        <label style="display:flex; align-items:center; gap:9px; margin-top:12px; cursor:pointer; font-size:12.5px; color:var(--muted);">
+          <input id="ima-invertor" type="checkbox" checked style="width:auto; margin:0;">
+          <span>Имам хибриден инвертер</span>
+        </label>
+        <div class="hint" id="pv-have-price-hint">Цена ~ <b><span id="pv-have-price-eur">3.500</span> €</b> · <span id="pv-have-price-mkd">215.250</span> МКД</div>
       </div>
 
       <!-- Mode: No PV — НЕМА веднашна препорака за панели.
@@ -907,6 +911,7 @@ document.querySelectorAll('.pv-tab').forEach(tab =>
 
 // Кога се менува load во „Немам PV" mode → пресметај повторно
 document.getElementById('load').addEventListener('input', () => {
+  if (typeof sinhronizirajCena === 'function') sinhronizirajCena();
   if (typeof paketLice === 'function') paketLice();
   if (typeof osveziPaket === 'function'
       && typeof PAKET_BATERIJA !== 'undefined' && PAKET_BATERIJA) osveziPaket();
@@ -1110,6 +1115,10 @@ async function runSizing() {
     caps: caps,
     profil_kluc: EVN_PROFIL_KLUC,
   };
+
+  // Истите влезови ги користи и картичката „цел пакет" подолу,
+  // за да не се прашува корисникот двапати за истото.
+  POSLEDEN_VLEZ = payload;
 
   try {
     const r = await fetch(API_URL, {
@@ -1529,6 +1538,31 @@ function render(data) {
 document.getElementById('run').addEventListener('click', runSizing);
 
 // ===== Избор: со или без инвертер =====
+// Кога корисникот ќе каже дали има хибриден инвертер, цената на
+// батеријата се менува сама:
+//   има панели + хибриден   →  само батериските модули
+//   има панели + обичен     →  батерија ПЛУС нов хибриден инвертер
+//   нема панели             →  само батерија (инверторот е во пакетот долу)
+function sinhronizirajCena(){
+  const sel = document.getElementById('battery-brand');
+  if (!sel) return;
+  const imamPaneli = (typeof pvMode !== 'undefined' && pvMode === 'have');
+  const imamInv = document.getElementById('ima-invertor');
+  const trebaInvertor = imamPaneli && imamInv && !imamInv.checked;
+  sel.value = trebaInvertor ? 'generic' : 'felicity';
+  selectedBrand = sel.value;
+  const hint = document.getElementById('brand-hint');
+  if (hint) hint.textContent = trebaInvertor
+    ? 'Твојот инвертер не е хибриден — батеријата носи и нов со себе.'
+    : (imamPaneli ? 'Само батериските модули — имаш хибриден инвертер.'
+                  : 'Само батеријата. Инверторот е во пакетот подолу.');
+}
+(function(){
+  const c = document.getElementById('ima-invertor');
+  if (c) c.addEventListener('change', sinhronizirajCena);
+  sinhronizirajCena();
+})();
+
 document.getElementById('battery-brand').addEventListener('change', (e) => {
   selectedBrand = e.target.value;
   const hint = document.getElementById('brand-hint');
@@ -1624,6 +1658,7 @@ let EVN_PROFIL_KLUC = null;
    направена погоре, без панели ако корисникот нема.
    ═══════════════════════════════════════════════════════════════ */
 var PAKET_BATERIJA = 0;   // var намерно: се чита и од поран скрипт-блок
+var POSLEDEN_VLEZ = null;   // влезовите од последната пресметка
 
 function MODE_PV(){ return (typeof pvMode !== 'undefined' && pvMode === 'have') ? 'imam' : 'nemam'; }
 
@@ -1657,15 +1692,25 @@ async function osveziPaket(){
   const kwp = imaPaneli ? 0
             : (parseFloat(document.getElementById('paket-kwp').value) || 0);
   const krov = document.getElementById('paket-krov').value;
-  const inv  = (imaPaneli || document.getElementById('paket-invertor').checked) ? '1' : '0';
-  const url  = API_URL.replace('/api/sizing', '/api/paket')
-             + `?kwp=${kwp}&kapacitet=${PAKET_BATERIJA}&krov=${krov}&ima_invertor=${inv}`;
+  const inv  = imaPaneli
+             ? document.getElementById('ima-invertor').checked
+             : document.getElementById('paket-invertor').checked;
+
+  // Отплата на ЦЕЛИОТ систем се бара само кога има што да се купи
+  // покрај батеријата — значи кога корисникот нема панели.
+  const telo = Object.assign({}, POSLEDEN_VLEZ || {}, {
+    kwp: kwp, kapacitet: PAKET_BATERIJA, krov: krov,
+    ima_invertor: inv, otplata: !imaPaneli && kwp > 0,
+  });
 
   const spisok = document.getElementById('paket-spisok');
   spisok.innerHTML = '<span style="color:var(--muted); font-size:12px;">Сметам…</span>';
 
   try {
-    const r = await fetch(url);
+    const r = await fetch(API_URL.replace('/api/sizing', '/api/paket'), {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(telo),
+    });
     const t = await r.text();
     let d;
     try { d = JSON.parse(t); }
@@ -1708,6 +1753,36 @@ async function osveziPaket(){
                    border:1px solid var(--border); border-radius:20px; padding:5px 13px; color:var(--muted);">
         Производство <b style="color:var(--ink);">${n(d.godisno_proizvodstvo_kwh)} kWh/год</b></span>` : ''}
     </div>`;
+
+    if (d.ekonomija) {
+      const e = d.ekonomija;
+      const boja = (e.npv_mkd > 0) ? 'var(--mint)' : 'var(--rose)';
+      html += `<div style="margin-top:14px; padding:16px 18px; border-radius:12px;
+                 background:rgba(52,211,153,0.07); border:1px solid rgba(52,211,153,0.22);">
+        <div style="font-size:11px; color:var(--mint); text-transform:uppercase;
+             letter-spacing:1px; margin-bottom:10px;">Отплата на целиот систем</div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:14px;">
+          <div><div style="font-size:10.5px; color:var(--dim); text-transform:uppercase;">Инвестиција</div>
+            <div style="font-size:20px; font-weight:700;">${n(e.investicija_mkd)}</div>
+            <div style="font-size:11px; color:var(--muted);">МКД</div></div>
+          <div><div style="font-size:10.5px; color:var(--dim); text-transform:uppercase;">Заштеда</div>
+            <div style="font-size:20px; font-weight:700;">${n(e.godisna_zasteda_mkd)}</div>
+            <div style="font-size:11px; color:var(--muted);">МКД годишно</div></div>
+          <div><div style="font-size:10.5px; color:var(--dim); text-transform:uppercase;">Отплата</div>
+            <div style="font-size:20px; font-weight:700; color:${boja};">${
+              e.otplata_godini != null ? e.otplata_godini : 'никогаш'}</div>
+            <div style="font-size:11px; color:var(--muted);">години</div></div>
+          <div><div style="font-size:10.5px; color:var(--dim); text-transform:uppercase;">NPV</div>
+            <div style="font-size:20px; font-weight:700; color:${boja};">${n(e.npv_mkd)}</div>
+            <div style="font-size:11px; color:var(--muted);">МКД</div></div>
+        </div>
+        <div style="margin-top:12px; font-size:12px; color:var(--muted);">
+          Од што доаѓа заштедата: <b style="color:var(--ink);">${n(e.zasteda_od_paneli_mkd)} МКД</b>
+          од панелите · <b style="color:var(--ink);">${n(e.zasteda_od_baterija_mkd)} МКД</b> од батеријата.
+          Сметката паѓа од ${n(e.trosok_bez_nisto_mkd)} на ${n(e.trosok_so_paket_mkd)} МКД годишно.
+        </div>
+      </div>`;
+    }
 
     html += `<div class="hint" style="margin-top:12px;">
       Бројот на панели е заокружен нагоре.</div>`;

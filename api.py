@@ -100,38 +100,101 @@ def ceni():
     })
 
 
-@app.route("/api/paket")
+@app.route("/api/paket", methods=["POST"])
 def paket():
-    """Разложена цена на цел систем — секоја ставка одделно.
+    """Разложена цена на цел систем, плус отплата ако се бара.
 
-    Параметри: kwp, kapacitet, krov, ima_invertor
+    Ова е ОДВОЕНО од препораката за батеријата. Таа важи каква и да е
+    одлуката за панелите — тука само се пресметува што би чинело и
+    за колку би се вратило ако корисникот земе и панели.
 
-    Ова е ОДВОЕНО од пресметката за батеријата. Батеријата се
-    димензионира прва и сама; пакетот е само список што би требало
-    да се купи ако корисникот сака и панели.
+    Тело (JSON): истите влезови за потрошувачка како /api/sizing, плус
+        kwp            моќност на панелите (0 = само батерија)
+        kapacitet      батерија во kWh
+        krov           'kjeramida' | 'lim'
+        ima_invertor   веќе има хибриден инвертер
+        otplata        True → се решава LP и се враќа отплата и NPV
     """
     import ceni
 
+    p = request.get_json(force=True) or {}
     try:
-        kwp = float(request.args.get("kwp") or 0)
-        kap = float(request.args.get("kapacitet") or 0)
-    except ValueError:
+        kwp = float(p.get("kwp") or 0)
+        kap = float(p.get("kapacitet") or 0)
+    except (TypeError, ValueError):
         return jsonify({"greska": "kwp и kapacitet мора да се броеви"}), 400
 
-    krov = request.args.get("krov") or config.KONSTRUKCIJA_PODRAZBIRANA
-    ima_inv = str(request.args.get("ima_invertor", "")).lower() in ("1", "true", "da")
+    krov = p.get("krov") or config.KONSTRUKCIJA_PODRAZBIRANA
+    ima_inv = _bool(p.get("ima_invertor"))
 
     try:
         r = ceni.presmetaj_cena(kwp, kap, krov, ima_inv)
     except ValueError as e:
         return jsonify({"greska": str(e)}), 400
 
-    r["godisno_proizvodstvo_kwh"] = round(
-        float((BAZA["pv_power_kw"] * (r["kwp"] / config.PV_KWP)).sum())
-    )
     r["moduli"] = ceni.moduli_za_kapacitet(kap) if kap > 0 else []
     r["krov"] = krov
+
+    pv = BAZA["pv_power_kw"] * (r["kwp"] / config.PV_KWP)
+    r["godisno_proizvodstvo_kwh"] = round(float(pv.sum()))
+
+    if not _bool(p.get("otplata")):
+        return jsonify(r)
+
+    # ── отплата на ЦЕЛИОТ систем ──
+    #
+    # Основата е куќа БЕЗ ништо — ни панели, ни батерија. Заштедата е
+    # разликата до куќа со двете. Така отплатата го покрива целиот
+    # пакет, не само батеријата.
+    try:
+        profil, izv = _profil_za_baranje(p)
+    except ValueError as e:
+        return jsonify({"greska": str(e)}), 400
+
+    prazno = BAZA["pv_power_kw"] * 0.0
+    gol = lp_blokovi.bez_baterija(profil, prazno, 0.0)["trosok_mkd"]
+
+    if kap > 0:
+        so = lp_blokovi.optimiziraj_po_meseci(profil, pv, kap, 0.0)["trosok_mkd"]
+    else:
+        so = lp_blokovi.bez_baterija(profil, pv, 0.0)["trosok_mkd"]
+
+    # Само панели, за да се види што носи секој дел одделно
+    samo_pv = lp_blokovi.bez_baterija(profil, pv, 0.0)["trosok_mkd"]
+
+    zasteda = gol - so
+    inv_mkd = r["vkupno_mkd"]
+
+    r["ekonomija"] = {
+        "trosok_bez_nisto_mkd": round(gol),
+        "trosok_so_paket_mkd": round(so),
+        "godisna_zasteda_mkd": round(zasteda),
+        "zasteda_od_paneli_mkd": round(gol - samo_pv),
+        "zasteda_od_baterija_mkd": round(samo_pv - so),
+        "investicija_mkd": inv_mkd,
+        "otplata_godini": _otplata(inv_mkd, zasteda),
+        "npv_mkd": round(_npv(inv_mkd, zasteda)),
+        "kwh_godisno": izv.get("kwh_godisno"),
+    }
     return jsonify(r)
+
+
+def _otplata(investicija: float, zasteda: float, max_godini: int = 40):
+    """За колку години се враќа. None ако не се враќа.
+
+    Заштедата расте со цената на струјата, па реалната отплата е
+    пократка од простото делење.
+    """
+    if zasteda <= 1:
+        return None
+    r, g = config.DISKONT, config.RAST_NA_STRUJA
+    zbir = 0.0
+    for t in range(1, max_godini + 1):
+        cekor = zasteda * (1 + g) ** t / (1 + r) ** t
+        if zbir + cekor >= investicija:
+            return round(t - 1 + (investicija - zbir) / cekor, 1)
+        zbir += cekor
+    return None
 
 
 @app.route("/api/profil", methods=["POST"])
