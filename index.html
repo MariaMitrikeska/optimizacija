@@ -472,6 +472,10 @@
 
     <div id="results" style="display:none;">
 
+      <!-- Кога корисникот нема панели, сè оди овде: еден цел систем,
+           оптимизиран заедно — панели, батерија и инвертер. -->
+      <div id="optimum-view" style="display:none;"></div>
+
       <!-- ТУКА се вметнува ФИНАЛНАТА ПРЕПОРАКА (преместена на врв од JS) -->
       <div id="rec-slot"></div>
 
@@ -499,17 +503,14 @@
             <input id="paket-invertor" type="checkbox" style="margin:0;"> Веќе имам хибриден инвертер
           </label>
         </div>
-        <button id="paket-optimum" type="button"
-          style="width:100%; padding:13px; margin-bottom:16px; border:1px solid var(--mint);
-                 border-radius:11px; background:rgba(52,211,153,0.1); color:var(--mint);
-                 font-size:13.5px; font-weight:700; font-family:inherit; cursor:pointer;">
-          Најди ја најдобрата комбинација панели + батерија
-        </button>
+        <button id="paket-optimum" type="button" style="display:none;"
+          data-staro="1"
+          >Најди ја најдобрата комбинација панели + батерија</button>
         <div id="paket-spisok"></div>
       </div>
 
       <!-- No-battery vs Best-battery comparison (додадено за јасност) -->
-      <div id="compare-card" class="chart-card" style="margin-bottom:20px; padding:22px 26px;">
+      <div id="compare-card" class="chart-card" data-samo-baterija="1" style="margin-bottom:20px; padding:22px 26px;">
         <h3 style="font-size:15px; margin-bottom:16px;">Без батерија наспроти со батерија</h3>
         <div class="compare-grid">
           <div style="padding:18px 20px; background:rgba(251,113,133,0.08); border:1px solid rgba(251,113,133,0.2); border-radius:12px;">
@@ -527,7 +528,7 @@
         <div id="cmp-verdict" style="margin-top:16px; padding:14px 16px; border-radius:10px; font-size:13.5px; line-height:1.6;"></div>
       </div>
 
-      <div class="metrics">
+      <div class="metrics" data-samo-baterija="1">
         <div class="metric gold">
           <div class="label">Најбрза отплата</div>
           <div class="big"><span id="m-payback-val">—</span><span class="unit">год</span></div>
@@ -550,7 +551,7 @@
         </div>
       </div>
 
-      <div class="charts" style="margin-top:20px">
+      <div class="charts" data-samo-baterija="1" style="margin-top:20px">
         <div class="chart-card">
           <h3>Период на отплата (години)</h3>
           <div class="chart-wrap"><canvas id="chart-payback"></canvas></div>
@@ -570,7 +571,7 @@
       </div>
 
       <!-- Break-even timeline (full width) -->
-      <div class="chart-card" style="margin-top:20px; padding:22px 26px;">
+      <div class="chart-card" data-samo-baterija="1" style="margin-top:20px; padding:22px 26px;">
         <h3 style="font-size:15px; margin-bottom:4px;">Отплата низ годините</h3>
         <div style="font-size:12px; color:var(--muted); margin-bottom:14px;">
           Батерија од <span id="tl-best-cap">—</span> kWh
@@ -581,7 +582,7 @@
 
       <!-- ФИНАЛНА ПРЕПОРАКА — персонализирана
            (JS ја преместува во #rec-slot на врвот при секоја пресметка) -->
-      <div id="final-rec" style="margin-top:24px; background:linear-gradient(135deg, rgba(251,191,36,0.12) 0%, rgba(52,211,153,0.08) 100%); border:2px solid var(--accent); border-radius:18px; padding:28px 32px; position:relative; overflow:hidden;">
+      <div id="final-rec" data-samo-baterija="1" style="margin-top:24px; background:linear-gradient(135deg, rgba(251,191,36,0.12) 0%, rgba(52,211,153,0.08) 100%); border:2px solid var(--accent); border-radius:18px; padding:28px 32px; position:relative; overflow:hidden;">
                 <div style="font-size:12px; color:var(--accent); text-transform:uppercase; letter-spacing:1.4px; font-weight:700; margin-bottom:8px;">Твоја персонализирана препорака</div>
         <h2 id="rec-headline" style="margin:0 0 14px; font-size:28px; font-weight:700; line-height:1.2; color:var(--ink);">—</h2>
         <div id="rec-reasoning" style="font-size:14.5px; line-height:1.7; color:var(--muted); margin-bottom:18px;">—</div>
@@ -636,7 +637,7 @@
         </div>
       </div>
 
-      <div class="table-card" style="margin-top:20px">
+      <div class="table-card" data-samo-baterija="1" style="margin-top:20px">
         <h3>Детални резултати</h3>
         <table id="results-table">
           <thead>
@@ -1130,6 +1131,12 @@ async function runSizing() {
   const avgPricePerKwh = priceValues.length
     ? priceValues.reduce((s, p, i) => s + p / capsArr[i], 0) / priceValues.length
     : 11685;
+
+  // БЕЗ ПАНЕЛИ → не се димензионира батерија сама. Се бара ЦЕЛ систем
+  // — панели, батерија и инвертер заедно — и се прикажува само тој.
+  if (typeof pvMode !== 'undefined' && pvMode === 'none') {
+    return runOptimum();
+  }
 
   // 4-те сезонски сметки (ако корисникот ги внел — поточна пресметка!)
   const smetki = {
@@ -1941,6 +1948,197 @@ async function osveziPaket(){
     });
     return h + '</tbody></table>';
   }
+})();
+
+/* ═══════════════════════════════════════════════════════════════
+   БЕЗ ПАНЕЛИ · еден цел систем, оптимизиран заедно
+   Нема одделно „батерија" и одделно „панели" — се бара
+   комбинацијата панели + батерија со највисок NPV, и само таа
+   се прикажува. Инверторот следи од моќноста на панелите.
+   ═══════════════════════════════════════════════════════════════ */
+function vlezPotrosuvacka(){
+  const smetki = {
+    mart:      parseFloat(document.getElementById('smetka-mart').value) || 0,
+    juni:      parseFloat(document.getElementById('smetka-juni').value) || 0,
+    septemvri: parseFloat(document.getElementById('smetka-septemvri').value) || 0,
+    dekemvri:  parseFloat(document.getElementById('smetka-dekemvri').value) || 0,
+  };
+  return {
+    load: parseFloat(document.getElementById('load').value),
+    greenje: document.getElementById('greenje').value,
+    smetki: smetki,
+    profil_kluc: EVN_PROFIL_KLUC,
+    krov: document.getElementById('paket-krov').value,
+    ima_invertor: false,
+  };
+}
+
+function samoBaterijaVidlivo(vidlivo){
+  document.querySelectorAll('[data-samo-baterija]').forEach(el => {
+    el.style.display = vidlivo ? '' : 'none';
+  });
+  const p = document.getElementById('paket-card');
+  if (p) p.style.display = 'none';
+  const o = document.getElementById('optimum-view');
+  if (o) o.style.display = vidlivo ? 'none' : '';
+}
+
+async function runOptimum(){
+  const btn = document.getElementById('run');
+  const st  = document.getElementById('status');
+  const pogled = document.getElementById('optimum-view');
+
+  document.getElementById('empty').style.display = 'none';
+  document.getElementById('results').style.display = '';
+  samoBaterijaVidlivo(false);
+
+  btn.disabled = true;
+  btn.textContent = 'Пробувам секоја комбинација…';
+  if (st) { st.textContent = 'Решавам LP за секоја батерија…'; st.className = 'status loading'; }
+  pogled.innerHTML = '<div style="padding:40px; text-align:center; color:var(--muted);">Сметам…</div>';
+
+  try {
+    const r = await fetch(API_URL.replace('/api/sizing','/api/optimum'), {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(vlezPotrosuvacka()),
+    });
+    const t = await r.text();
+    let d;
+    try { d = JSON.parse(t); }
+    catch { throw new Error('Серверот не врати JSON: ' + t.slice(0,200)); }
+    if (!r.ok) throw new Error(d.greska || ('грешка ' + r.status));
+    prikaziOptimum(d);
+    if (st) { st.textContent = ''; st.className = 'status'; }
+  } catch (err) {
+    pogled.innerHTML = `<div class="chart-card" style="padding:26px;">
+      <h3 style="color:var(--rose); margin-bottom:8px;">Пресметката не успеа</h3>
+      <div style="color:var(--muted); font-size:13px;">${err.message}</div></div>`;
+    if (st) { st.textContent = 'Грешка'; st.className = 'status'; }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Пресметај';
+  }
+}
+
+function prikaziOptimum(d){
+  const n = x => Math.round(x).toLocaleString('mk-MK');
+  const p = d.preporaka;
+  const boja = p.se_isplati ? 'var(--mint)' : 'var(--rose)';
+
+  // пресметаната потрошувачка назад во страничната лента
+  const lp = document.getElementById('load-prikaz');
+  if (lp && d.profil && d.profil.kwh_godisno) {
+    lp.textContent = n(d.profil.kwh_godisno);
+    document.getElementById('load').value = Math.round(d.profil.kwh_godisno);
+    const lh = document.getElementById('load-hint');
+    if (lh) lh.textContent = 'Извор: ' + (d.profil.izvor || 'сметки')
+      + (d.profil.grupa ? ' · ' + ({struja:'струјно греење',
+          centralno:'без струјно греење', niska:'ниска потрошувачка'}[d.profil.grupa]
+          || d.profil.grupa) : '');
+  }
+
+  let h = `<div style="padding:28px 32px; border-radius:16px; margin-bottom:20px;
+        background:linear-gradient(135deg, rgba(52,211,153,0.12), rgba(52,211,153,0.04));
+        border:1px solid rgba(52,211,153,0.3);">
+    <div style="font-size:11px; color:var(--mint); text-transform:uppercase;
+         letter-spacing:1.4px; margin-bottom:10px;">Оптимален систем</div>
+    <div style="font-size:27px; font-weight:700; letter-spacing:-0.4px; margin-bottom:6px;">
+      ${p.kwp} kWp панели · ${p.kapacitet_kwh} kWh батерија</div>
+    <div style="color:var(--muted); font-size:13.5px; margin-bottom:20px;">
+      ${p.broj_paneli} панели · хибриден инвертер ${p.invertor_kw} kW</div>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:18px;">
+      <div><div style="font-size:10.5px; color:var(--dim); text-transform:uppercase;
+             letter-spacing:1px;">Инвестиција</div>
+        <div style="font-size:25px; font-weight:700;">${n(p.investicija_mkd)}</div>
+        <div style="font-size:11.5px; color:var(--muted);">МКД</div></div>
+      <div><div style="font-size:10.5px; color:var(--dim); text-transform:uppercase;
+             letter-spacing:1px;">Заштеда</div>
+        <div style="font-size:25px; font-weight:700;">${n(p.godisna_zasteda_mkd)}</div>
+        <div style="font-size:11.5px; color:var(--muted);">МКД годишно</div></div>
+      <div><div style="font-size:10.5px; color:var(--dim); text-transform:uppercase;
+             letter-spacing:1px;">Отплата</div>
+        <div style="font-size:25px; font-weight:700; color:${boja};">${
+          p.otplata_godini != null ? p.otplata_godini : 'никогаш'}</div>
+        <div style="font-size:11.5px; color:var(--muted);">години</div></div>
+      <div><div style="font-size:10.5px; color:var(--dim); text-transform:uppercase;
+             letter-spacing:1px;">NPV</div>
+        <div style="font-size:25px; font-weight:700; color:${boja};">${n(p.npv_mkd)}</div>
+        <div style="font-size:11.5px; color:var(--muted);">МКД</div></div>
+    </div>
+    <div style="margin-top:18px; padding-top:16px; border-top:1px solid var(--border);
+         font-size:13px; color:var(--muted);">
+      Сметката паѓа од <b style="color:var(--ink);">${n(d.trosok_bez_nisto_mkd)}</b>
+      на <b style="color:var(--ink);">${n(d.trosok_bez_nisto_mkd - p.godisna_zasteda_mkd)}</b>
+      МКД годишно.
+    </div></div>`;
+
+  // ставките
+  h += `<div class="chart-card" style="margin-bottom:20px;">
+    <h3 style="font-size:15px; margin-bottom:14px;">Што се купува</h3>
+    <div style="border:1px solid var(--border); border-radius:10px; overflow:hidden;">`;
+  let i = 0;
+  for (const [ime, eur] of Object.entries(p.stavki_eur)) {
+    h += `<div style="display:flex; justify-content:space-between; gap:12px;
+            padding:11px 15px; font-size:13px;
+            background:${i++ % 2 ? 'transparent' : 'rgba(255,255,255,0.02)'};">
+            <span style="color:var(--muted);">${ime}</span>
+            <span style="white-space:nowrap;"><b>${n(eur)} €</b>
+            <span style="color:var(--muted);"> · ${n(p.stavki_mkd[ime])} МКД</span></span>
+          </div>`;
+  }
+  h += `<div style="display:flex; justify-content:space-between; padding:14px 15px;
+          font-size:14.5px; font-weight:700; border-top:1px solid var(--border);
+          background:rgba(52,211,153,0.08);">
+          <span>ВКУПНО</span><span>${n(p.vkupno_eur)} €
+          <span style="color:var(--muted); font-weight:400;"> · ${n(p.investicija_mkd)} МКД</span>
+          </span></div></div></div>`;
+
+  // двете табели
+  h += `<div class="chart-card" style="margin-bottom:20px;" id="opt-tabeli"></div>`;
+  document.getElementById('optimum-view').innerHTML = h;
+
+  const t = document.getElementById('opt-tabeli');
+  t.innerHTML =
+    optTabela('Панели — секоја големина пробана', d.pv_kandidati, p.kwp,
+      r => [r.kwp === 0 ? 'без панели' : r.kwp + ' kWp',
+            r.kwp === 0 ? '—' : r.broj_paneli + ' ком · инв. ' + r.invertor_kw + ' kW',
+            n(r.investicija_mkd), n(r.godisna_zasteda_mkd),
+            r.otplata_godini != null ? r.otplata_godini : '—',
+            n(r.npv_mkd), r.npv_mkd], r => r.kwp)
+    + optTabela('Батерија — со избраните панели', d.baterii, p.kapacitet_kwh,
+      r => [r.kapacitet_kwh === 0 ? 'без батерија' : r.kapacitet_kwh + ' kWh',
+            r.kapacitet_kwh === 0 ? '—' : '+' + n(r.dopolnitelna_investicija_mkd) + ' МКД',
+            n(r.vkupna_investicija_mkd), n(r.godisna_zasteda_mkd),
+            r.otplata_godini != null ? r.otplata_godini : '—',
+            n(r.npv_mkd), r.npv_mkd], r => r.kapacitet_kwh)
+    + `<div class="hint" style="margin-top:14px;">
+        Панелите се бираат без батерија — без неа нема ниту една одлука,
+        па не треба LP. Батеријата потоа се бара со LP, со избраните панели.
+        Инверторот следи од моќноста: до 8 kWp → 6 kW, 8–15 → 10 kW, 15–20 → 15 kW.</div>`;
+}
+
+function optTabela(naslov, redovi, najdobar, kolonki, kluc){
+  let h = `<div style="font-size:11px; color:var(--accent); text-transform:uppercase;
+             letter-spacing:1px; margin:18px 0 8px;">${naslov}</div>
+    <table><thead><tr><th>Големина</th><th>Детали</th><th>Инвестиција</th>
+    <th>Заштеда/год</th><th>Отплата</th><th>NPV</th></tr></thead><tbody>`;
+  redovi.forEach(r => {
+    const k = kolonki(r);
+    h += `<tr${kluc(r) === najdobar ? ' class="best"' : ''}>
+      <td>${k[0]}</td><td style="color:var(--dim);">${k[1]}</td><td>${k[2]}</td>
+      <td>${k[3]}</td><td>${k[4]}</td>
+      <td class="${k[6] > 0 ? 'pos' : 'neg'}">${k[5]}</td></tr>`;
+  });
+  return h + '</tbody></table>';
+}
+
+// Кога се враќа на „Имам панели", старите картички се враќаат
+(function(){
+  document.querySelectorAll('.pv-tab').forEach(b => {
+    b.addEventListener('click', () => {
+      if (typeof pvMode !== 'undefined' && pvMode === 'have') samoBaterijaVidlivo(true);
+    });
+  });
 })();
 </script>
 
