@@ -417,7 +417,7 @@
         <option value="felicity" selected>Само батерија (веќе имам инвертер)</option>
         <option value="generic">Батерија + хибриден инвертер</option>
       </select>
-      <div class="hint" id="brand-hint">Понуда од инсталатер · декември 2026</div>
+      <div class="hint" id="brand-hint"></div>
     </div>
 
     <details style="margin-bottom:18px; border:1px solid var(--border); border-radius:8px; padding:10px 12px;">
@@ -769,7 +769,7 @@ const PV_PRESET_PRICES_EUR = {
 // ===== ЦЕНИ НА БАТЕРИИ =====
 // Две варијанти од ИСТАТА понуда: со и без хибриден инвертер.
 const BATTERY_BRANDS = {
-  // Сите цени доаѓаат од ЕДНА понуда на инсталатер, декември 2026:
+  // Сите цени доаѓаат од ЕДНА понуда:
   //   батерии   5 kWh 1.100 € · 10 kWh 2.100 € · 16 kWh 2.400 €
   //   инвертери 6 kW 2.200 €  · 10 kW 2.400 €  · 15 kW 2.650 €
   // Поголемите капацитети се составени од два модула.
@@ -777,7 +777,7 @@ const BATTERY_BRANDS = {
   // долните се само резерва ако серверот не одговара.
   felicity: {
     label: "Само батерија (веќе имам хибриден инвертер)",
-    source: "понуда од инсталатер · декември 2026",
+    source: "",
     models: {
       5:  "5 kWh",
       10: "10 kWh",
@@ -798,13 +798,13 @@ const BATTERY_BRANDS = {
     // го носи и него. Инверторот се бира според моќноста на полнење:
     // при C-rate 0.5, батерија од 32 kWh бара 16 kW.
     label: "Батерија + хибриден инвертер",
-    source: "понуда од инсталатер · декември 2026",
+    source: "",
     models: {
-      5:  "5 kWh + инвертер 6 kW",
-      10: "10 kWh + инвертер 6 kW",
-      16: "16 kWh + инвертер 10 kW",
-      20: "20 kWh + инвертер 10 kW",
-      32: "32 kWh + инвертер 15 kW",
+      5:  "5 kWh (1.100 €) + инвертер 6 kW (2.200 €)",
+      10: "10 kWh (2.100 €) + инвертер 6 kW (2.200 €)",
+      16: "16 kWh (2.400 €) + инвертер 10 kW (2.400 €)",
+      20: "20 kWh (4.200 €) + инвертер 10 kW (2.400 €)",
+      32: "32 kWh (4.800 €) + инвертер 15 kW (2.650 €)",
     },
     prices: {
       5:  202950,   // 1.100 € + 2.200 €
@@ -1480,9 +1480,8 @@ function render(data) {
   const modelEl = document.getElementById('rec-model');
   if (modelEl) {
     if (modelName) {
-      modelEl.innerHTML =
-        `<b>${modelName}</b>` +
-        `<span style="color:var(--muted);"> · ${brandInfo.source}</span>`;
+      modelEl.innerHTML = `<b>${modelName}</b>`
+        + (brandInfo.source ? `<span style="color:var(--muted);"> · ${brandInfo.source}</span>` : '');
       modelEl.style.display = 'block';
     } else {
       modelEl.style.display = 'none';
@@ -1614,8 +1613,8 @@ document.getElementById('battery-brand').addEventListener('change', (e) => {
   selectedBrand = e.target.value;
   const hint = document.getElementById('brand-hint');
   hint.textContent = (selectedBrand === 'felicity')
-    ? 'Само батериските модули. Избери го ова ако веќе имаш хибриден инвертер.'
-    : 'Батерија плус хибриден инвертер со доволна моќност за полнење.';
+    ? 'Само батериските модули — имаш хибриден инвертер.'
+    : 'Батерија плус нов хибриден инвертер.';
 });
 
 // При отворање на страницата: земи ги цените од config.py (преку /api/ceni)
