@@ -24,8 +24,8 @@ A household deciding whether to install solar panels and a battery in
 North Macedonia has no way to answer the only question that matters: is
 it worth it, and at what size. Installers quote capacities rather than
 calculations, and published studies rely on synthetic load profiles
-because no metered household data is available. Two features of the
-local market make the guess particularly unreliable. Electricity is
+because no public metered household data is available. Two features of
+the local market make the guess particularly unreliable. Electricity is
 billed on a progressive block tariff, so the value of a saved kilowatt
 hour depends on when it is saved, not only how much is saved. And
 surplus generation has no buy-back price, so an oversized array earns
@@ -36,9 +36,9 @@ measurement rather than assumption, and to establish what actually
 drives viability.
 
 Three hourly data sources are combined, none of them synthetic. The
-utility EVN supplied 34 anonymised meter records covering a full year;
-22 survive quality screening and yield three reference consumption
-profiles. Generation comes from PVGIS for Skopje and is forecast
+national distribution system operator EVN supplied 34 anonymised meter
+records covering a full year; 22 survive quality screening and yield
+three reference consumption profiles. Generation comes from PVGIS for Skopje and is forecast
 day-ahead by gradient boosting, giving 0.178 kW mean absolute error and
 R² of 0.873 on a held-out year, 37 per cent better than persistence.
 Battery dispatch is optimised as a linear program in which the tariff
@@ -60,7 +60,7 @@ tariff is itself the storage incentive, and sizing advice that ignores
 consumption timing will be wrong for most households.
 ---
 
-**2.161 characters** — within the required 1.500–2.500.
+**2.198 characters** — within the required 1.500–2.500.
 
 Copy only the text between the two rules above. Do not include the
 title, the authors or these notes.
