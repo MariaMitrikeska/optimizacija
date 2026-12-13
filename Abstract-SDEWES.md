@@ -20,51 +20,47 @@ Maria Mitrikeska¹ · [co-authors to be confirmed]
 
 ## Abstract
 
-Residential photovoltaic and battery systems in North Macedonia are
-sized by rules of thumb, because no metered household load data is
-published. This work replaces the guess with measurement and
-optimisation.
+A household deciding whether to install solar panels and a battery in
+North Macedonia has no way to answer the only question that matters: is
+it worth it, and at what size. Installers quote capacities rather than
+calculations, and published studies rely on synthetic load profiles
+because no metered household data is available. Two features of the
+local market make the guess particularly unreliable. Electricity is
+billed on a progressive block tariff, so the value of a saved kilowatt
+hour depends on when it is saved, not only how much is saved. And
+surplus generation has no buy-back price, so an oversized array earns
+nothing for what it exports.
 
-Three hourly sources are combined, none of them synthetic. The utility
-EVN supplied 34 anonymised meter records for July 2025 to June 2026;
-22 survive quality screening and yield three normalised reference
-profiles for low-consumption, average urban and electrically heated
-households. Generation comes from PVGIS, 35.064 hours for Skopje over
-2020–2023, with cloud cover by altitude from Open-Meteo.
+The objective of this work is to answer the sizing question from
+measurement rather than assumption, and to establish what actually
+drives viability.
 
-A household is assigned to a profile from its annual consumption and
-its winter-to-summer ratio, measured at 3.62, 1.14 and 0.87 with no
-overlap between classes; the rule classifies all 22 meters correctly.
-Day-ahead generation is forecast by gradient boosting over 22 features,
-every one of them known in advance. An earlier model reaching 96 per
-cent improvement was discarded for using measured in-plane irradiance,
-from which PVGIS derives production directly; without it the model gives
-0.178 kW mean absolute error and R² of 0.873 on a held-out year, 37 per
-cent better than persistence, confirmed by five-fold time-series
-cross-validation at R² 0.875 ± 0.019.
+Three hourly data sources are combined, none of them synthetic. The
+utility EVN supplied 34 anonymised meter records covering a full year;
+22 survive quality screening and yield three reference consumption
+profiles. Generation comes from PVGIS for Skopje and is forecast
+day-ahead by gradient boosting, giving 0.178 kW mean absolute error and
+R² of 0.873 on a held-out year, 37 per cent better than persistence.
+Battery dispatch is optimised as a linear program in which the tariff
+blocks are decision variables, so the progressive bill is represented
+exactly. Array and battery sizes are then swept and ranked by net
+present value.
 
-Dispatch is a linear program solved for every hour of the year. The
-progressive tariff blocks enter as decision variables bounded by their
-widths; because block prices rise monotonically the cost is convex and
-piecewise linear, so the exact bill needs no binary variables. Each
-month is solved separately at 2.977 variables. Array and battery sizes
-are then swept and ranked by net present value.
+Two results emerge. Viability is governed by tariff block position
+rather than consumption volume: two households using the same annual
+energy fall in different blocks depending on when they use it, with
+effective costs of 5.97 and 8.16 MKD/kWh. And in the absence of export
+payment the economic array is far smaller than the common rule of
+matching annual output to annual demand, at 5.3 kWp rather than 11 kWp
+for a typical electrically heated household, with larger arrays reducing
+net present value by up to 75 per cent.
 
-Two findings follow. The tariff block a household reaches depends on
-when it consumes rather than how much: two households at 10.000 kWh a
-year separate, the electrically heated one entering the third block for
-589 kWh while the other stays in the second, giving effective costs of
-5.97 to 8.16 MKD/kWh. And because surplus generation has no buy-back
-price, the economic array is far smaller than the usual rule of matching
-annual output to annual demand — 5.3 kWp rather than 11 kWp for a
-12.000 kWh electrically heated house, covering 59 per cent of demand,
-with larger arrays cutting net present value by up to 75 per cent. Where
-no feed-in payment exists, the progressive tariff is itself the storage
-incentive.
-
+The conclusion is that where no feed-in payment exists, the progressive
+tariff is itself the storage incentive, and sizing advice that ignores
+consumption timing will be wrong for most households.
 ---
 
-**2.394 characters** — within the required 1.500–2.500.
+**2.161 characters** — within the required 1.500–2.500.
 
 Copy only the text between the two rules above. Do not include the
 title, the authors or these notes.
