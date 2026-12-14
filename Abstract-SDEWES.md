@@ -20,15 +20,14 @@ Maria Mitrikeska¹ · [co-authors to be confirmed]
 
 ## Abstract
 
-Across South-East Europe, households are told what size solar and
-battery system to buy by people selling it to them. The advice rests on
+In North Macedonia, households are told what size solar and battery
+system to buy by the people selling it to them. The advice rests on
 synthetic load profiles, because metered household data is hard to
 obtain at scale, and on a single average electricity price, because the
-real tariff is awkward to model. Both shortcuts fail in North Macedonia,
-where electricity is billed on a progressive block tariff and surplus
-generation has no buy-back price. The result is systematic
-mis-recommendation of an investment worth several thousand euros per
-household.
+real tariff is awkward to model. Both shortcuts fail where electricity
+is billed on a progressive block tariff and surplus generation has no
+buy-back price. The result is systematic mis-recommendation of an
+investment worth several thousand euros per household.
 
 This work replaces both shortcuts. The utility EVN released 22
 anonymised hourly meter records covering a full year, from which three
@@ -59,12 +58,11 @@ creating it.
 
 The method needs only metered consumption and a published tariff, so it
 carries directly to any market with block pricing and weak export
-remuneration — which describes much of the region, and much of Africa.
-Delivered as an open web tool, it moves a multi-thousand-euro household
-decision from sales advice onto evidence.
+remuneration. Delivered as an open web tool, it moves a household
+decision worth several thousand euros from sales advice onto evidence.
 ---
 
-**2.393 characters** — within the required 1.500–2.500.
+**2.315 characters** — within the required 1.500–2.500.
 
 Copy only the text between the two rules above. Do not include the
 title, the authors or these notes.
