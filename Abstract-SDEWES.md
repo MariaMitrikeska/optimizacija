@@ -36,31 +36,35 @@ measurement rather than assumption, and to establish what actually
 drives viability.
 
 Three hourly data sources are combined, none of them synthetic. The
-utility EVN supplied 34 anonymised meter records covering a full year;
-22 survive quality screening and yield three reference consumption
-profiles. Generation comes from
-PVGIS for Skopje and is forecast day-ahead by gradient boosting, giving
-0.178 kW mean absolute error and R² of 0.873 on a held-out year, 37 per
-cent better than persistence. Battery dispatch is optimised as a linear
-program in which the tariff blocks are decision variables, so the
-progressive bill is represented exactly. Array and battery sizes are
-then swept and ranked by net present value.
+utility supplied anonymised meter records covering a full year, which
+after quality screening yield reference consumption profiles for the
+main types of household. Generation is taken from satellite-derived
+irradiance data for Skopje and forecast day-ahead by gradient boosting,
+using only inputs known before the hour occurs; the model is validated
+on a year it has never seen and compared against a naive benchmark.
+Battery dispatch is then optimised as a linear program in which the
+tariff blocks appear as decision variables, so the progressive bill is
+represented exactly rather than approximated by an average price. Array
+and battery sizes are swept across this model and ranked by net present
+value.
 
-Two results emerge. Viability is governed by tariff block position
-rather than consumption volume: two households using the same annual
-energy fall in different blocks depending on when they use it, with
-effective costs of 5.97 and 8.16 MKD/kWh. And in the absence of export
-payment the economic array is far smaller than the common rule of
-matching annual output to annual demand, at 5.3 kWp rather than 11 kWp
-for a typical electrically heated household, with larger arrays reducing
-net present value by up to 75 per cent.
+Two results emerge. Viability is governed by the tariff block a
+household reaches rather than by the amount it consumes: two households
+with the same annual energy fall into different blocks depending on
+when they use it, and the value of each stored kilowatt hour differs
+accordingly. And in the absence of export payment, the economically
+optimal array is markedly smaller than the common rule of matching
+annual output to annual demand, with oversized systems reducing net
+present value instead of increasing it.
 
 Where no feed-in payment exists, the progressive tariff is itself the
 storage incentive, and sizing advice that ignores consumption timing
-will be wrong for most households.
+will be wrong for most households. The approach needs only metered
+consumption and a published tariff, and is delivered as an open web
+tool that turns the decision from sales advice into evidence.
 ---
 
-**2.136 characters** — within the required 1.500–2.500.
+**2.432 characters** — within the required 1.500–2.500.
 
 Copy only the text between the two rules above. Do not include the
 title, the authors or these notes.
