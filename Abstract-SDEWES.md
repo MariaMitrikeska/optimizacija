@@ -20,49 +20,46 @@ Maria Mitrikeska¹ · [co-authors to be confirmed]
 
 ## Abstract
 
-In North Macedonia, households are told what size solar and battery
-system to buy by the people selling it to them. The advice rests on
-synthetic load profiles, because metered household data is hard to
-obtain at scale, and on a single average electricity price, because the
-real tariff is awkward to model. Both shortcuts fail where electricity
-is billed on a progressive block tariff and surplus generation has no
-buy-back price. The result is systematic mis-recommendation of an
-investment worth several thousand euros per household.
+A household deciding whether to install solar panels and a battery in
+North Macedonia has no way to answer the only question that matters: is
+it worth it, and at what size. Installers quote capacities rather than
+calculations, and published studies rely on synthetic load profiles
+because no public metered household data is available. Two features of
+the local market make the guess particularly unreliable. Electricity is
+billed on a progressive block tariff, so the value of a saved kilowatt
+hour depends on when it is saved, not only how much. And surplus
+generation has no buy-back price, so an oversized array earns nothing
+for what it exports.
 
-This work replaces both shortcuts. The utility EVN released 22
-anonymised hourly meter records covering a full year, from which three
-measured consumption profiles are derived; a household is matched to one
-of them from its own bills. Generation for Skopje comes from PVGIS, and
-a gradient boosting model forecasts how much each hour of the following
-day will produce, reaching 0.178 kW mean absolute error and R² of 0.873
-on a held-out year, 37 per cent better than persistence. An earlier
-model scoring 96 per cent improvement was discarded on inspection: it
-had been given measured irradiance, from which production is derived
-directly.
+The objective of this work is to answer the sizing question from
+measurement rather than assumption, and to establish what actually
+drives viability.
 
-The progressive tariff is then represented exactly rather than
-approximated. Its blocks enter the optimisation as decision variables
-bounded by their widths; because block prices rise monotonically the
-cost function is convex and piecewise linear, so the true bill is
-recovered without a single binary variable, and the whole year solves in
-seconds. Array and battery sizes are swept against it and ranked by net
-present value.
+Three hourly data sources are combined, none of them synthetic. The
+utility EVN supplied 22 anonymised meter records covering a full year,
+which yield three reference consumption profiles. Generation comes from
+PVGIS for Skopje and is forecast day-ahead by gradient boosting, giving
+0.178 kW mean absolute error and R² of 0.873 on a held-out year, 37 per
+cent better than persistence. Battery dispatch is optimised as a linear
+program in which the tariff blocks are decision variables, so the
+progressive bill is represented exactly. Array and battery sizes are
+then swept and ranked by net present value.
 
-Two findings overturn standard practice. Viability is set by the tariff
-block a household reaches, not by how much it consumes: two households
-with identical annual energy land in different blocks according to when
-they use it. And with no export payment, the economically optimal array
-is roughly half the size the conventional match-annual-output rule
-prescribes, with larger systems destroying net present value rather than
-creating it.
+Two results emerge. Viability is governed by tariff block position
+rather than consumption volume: two households using the same annual
+energy fall in different blocks depending on when they use it, with
+effective costs of 5.97 and 8.16 MKD/kWh. And in the absence of export
+payment the economic array is far smaller than the common rule of
+matching annual output to annual demand, at 5.3 kWp rather than 11 kWp
+for a typical electrically heated household, with larger arrays reducing
+net present value by up to 75 per cent.
 
-The method needs only metered consumption and a published tariff, so it
-carries directly to any market with block pricing and weak export
-remuneration. Delivered as an open web tool, it moves a household
-decision worth several thousand euros from sales advice onto evidence.
+Where no feed-in payment exists, the progressive tariff is itself the
+storage incentive, and sizing advice that ignores consumption timing
+will be wrong for most households.
 ---
 
-**2.315 characters** — within the required 1.500–2.500.
+**2.109 characters** — within the required 1.500–2.500.
 
 Copy only the text between the two rules above. Do not include the
 title, the authors or these notes.
