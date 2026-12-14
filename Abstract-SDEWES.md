@@ -36,8 +36,9 @@ measurement rather than assumption, and to establish what actually
 drives viability.
 
 Three hourly data sources are combined, none of them synthetic. The
-utility EVN supplied 22 anonymised meter records covering a full year,
-which yield three reference consumption profiles. Generation comes from
+utility EVN supplied 34 anonymised meter records covering a full year;
+22 survive quality screening and yield three reference consumption
+profiles. Generation comes from
 PVGIS for Skopje and is forecast day-ahead by gradient boosting, giving
 0.178 kW mean absolute error and R² of 0.873 on a held-out year, 37 per
 cent better than persistence. Battery dispatch is optimised as a linear
@@ -59,7 +60,7 @@ storage incentive, and sizing advice that ignores consumption timing
 will be wrong for most households.
 ---
 
-**2.109 characters** — within the required 1.500–2.500.
+**2.136 characters** — within the required 1.500–2.500.
 
 Copy only the text between the two rules above. Do not include the
 title, the authors or these notes.
