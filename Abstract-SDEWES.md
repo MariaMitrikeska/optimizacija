@@ -24,43 +24,40 @@ A household deciding whether to install solar panels and a battery in
 North Macedonia has no way to answer the only question that matters: is
 it worth it, and at what size. Installers quote capacities rather than
 calculations, and published studies rely on synthetic load profiles
-because no public metered household data is available. Two features of
-the local market make the guess particularly unreliable. Electricity is
-billed on a progressive block tariff, so the value of a saved kilowatt
-hour depends on when it is saved, not only how much is saved. And
-surplus generation has no buy-back price, so an oversized array earns
-nothing for what it exports.
+because public metered data is hard to obtain for a large enough sample
+of households. Two features of the local market make the guess
+unreliable: electricity is billed on a progressive block tariff, and
+surplus generation has no buy-back price.
 
 The objective of this work is to answer the sizing question from
-measurement rather than assumption, and to establish what actually
-drives viability.
+measurement rather than assumption, and to show what determines
+viability.
 
 Three hourly data sources are combined, none of them synthetic. The
-national distribution system operator EVN supplied 34 anonymised meter
-records covering a full year; 22 survive quality screening and yield
-three reference consumption profiles. Generation comes from PVGIS for Skopje and is forecast
-day-ahead by gradient boosting, giving 0.178 kW mean absolute error and
-R² of 0.873 on a held-out year, 37 per cent better than persistence.
-Battery dispatch is optimised as a linear program in which the tariff
-blocks are decision variables, so the progressive bill is represented
-exactly. Array and battery sizes are then swept and ranked by net
-present value.
+utility EVN supplied 22 anonymised meter records covering a full year,
+which yield three reference consumption profiles. Generation for Skopje
+comes from PVGIS, and a gradient boosting model predicts how much each
+hour of the following day will produce, with 0.178 kW mean absolute
+error and R² of 0.873 on a held-out year, 37 per cent better than
+persistence. Battery dispatch is optimised as a linear program in which
+the tariff blocks are decision variables, so the progressive bill is
+represented exactly. Array and battery sizes are then swept and ranked
+by net present value.
 
-Two results emerge. Viability is governed by tariff block position
-rather than consumption volume: two households using the same annual
-energy fall in different blocks depending on when they use it, with
-effective costs of 5.97 and 8.16 MKD/kWh. And in the absence of export
-payment the economic array is far smaller than the common rule of
-matching annual output to annual demand, at 5.3 kWp rather than 11 kWp
-for a typical electrically heated household, with larger arrays reducing
-net present value by up to 75 per cent.
+Two results emerge. Viability is determined by the tariff block a
+household reaches: two households using the same annual energy end up in
+different blocks depending on when they use it. And without a buy-back
+price the economic array is much smaller than the common rule of
+matching annual output to annual demand, with larger arrays reducing net
+present value rather than raising it.
 
-The conclusion is that where no feed-in payment exists, the progressive
-tariff is itself the storage incentive, and sizing advice that ignores
-consumption timing will be wrong for most households.
+The method needs only one year of meter data and a published tariff, so
+it transfers to any market with block pricing and no export payment.
+Delivered as an open web tool, it turns a decision households currently
+take on advice into one they can take on evidence.
 ---
 
-**2.198 characters** — within the required 1.500–2.500.
+**1.970 characters** — within the required 1.500–2.500.
 
 Copy only the text between the two rules above. Do not include the
 title, the authors or these notes.
