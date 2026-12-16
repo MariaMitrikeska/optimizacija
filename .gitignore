@@ -25,3 +25,8 @@ data/xgb_model.joblib
 
 # Приватни белешки и нацрти на мејлови
 Mejl-*.md
+
+# Материјали за презентација и конференција — не се дел од проектот
+Abstract-*.md
+Prezentacija.pptx
+grafikoni/
