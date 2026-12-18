@@ -69,19 +69,27 @@ def oblik(df: pd.DataFrame, klasa: str) -> pd.Series:
     for broilo, g in sub.groupby("broilo"):
         vkupno = g["kwh"].sum()
         if len(g) < MIN_CASOVI:
+            # ako nema cela godina otfrli
+
             fprleni.append(f"{broilo} (само {len(g)} часа)")
             continue
         nuli = (g["kwh"] == 0).mean() * 100
         if nuli > MAKS_NULI_PCT:
             fprleni.append(f"{broilo} ({nuli:.0f}% нули)")
             continue
+            # ako ima premnogu nuli otfrli
+
         if vkupno <= 0:
             continue
 
         s = g.set_index("ts")["kwh"] / vkupno
+        #секој час се дели со годишната потрошувачка на таа иста куќа
+
         s.index = pd.MultiIndex.from_arrays(
             [s.index.month, s.index.day, s.index.hour],
             names=["mesec", "den", "cas"],
+            #Наместо 2025-07-01 01:00 сега етикетата е (7, 1, 1) — месец 7, ден 1, час 1
+
         )
         delovi.append(s[~s.index.duplicated()])
 
@@ -92,6 +100,8 @@ def oblik(df: pd.DataFrame, klasa: str) -> pd.Series:
           + (f" · отфрлени: {', '.join(fprleni)}" if fprleni else ""))
 
     o = pd.concat(delovi, axis=1).mean(axis=1)
+    #Петте куќи станаа една крива.
+
     return (o / o.sum()).sort_index()
 
 

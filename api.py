@@ -124,7 +124,6 @@ def ceni():
             "vt_blokovi": [[g if g else None, c] for g, c in config.VT_BLOKOVI],
             "nt": config.NT_CENA,
             "mrezarina": config.MREZARINA,
-            "feed_in": config.FEED_IN,
             "vt_udel": config.VT_UDEL,
         },
     })
@@ -205,15 +204,15 @@ def paket():
         return jsonify({"greska": str(e)}), 400
 
     prazno = BAZA["pv_power_kw"] * 0.0
-    gol = lp_blokovi.bez_baterija(profil, prazno, 0.0)["trosok_mkd"]
+    gol = lp_blokovi.bez_baterija(profil, prazno)["trosok_mkd"]
 
     if kap > 0:
-        so = lp_blokovi.optimiziraj_po_meseci(profil, pv, kap, 0.0)["trosok_mkd"]
+        so = lp_blokovi.optimiziraj_po_meseci(profil, pv, kap)["trosok_mkd"]
     else:
-        so = lp_blokovi.bez_baterija(profil, pv, 0.0)["trosok_mkd"]
+        so = lp_blokovi.bez_baterija(profil, pv)["trosok_mkd"]
 
     # Само панели, за да се види што носи секој дел одделно
-    samo_pv = lp_blokovi.bez_baterija(profil, pv, 0.0)["trosok_mkd"]
+    samo_pv = lp_blokovi.bez_baterija(profil, pv)["trosok_mkd"]
 
     zasteda = gol - so
     inv_mkd = r["vkupno_mkd"]
@@ -266,14 +265,14 @@ def optimum():
         return jsonify({"greska": str(e)}), 400
 
     prazno = BAZA["pv_power_kw"] * 0.0
-    osnova = lp_blokovi.bez_baterija(profil, prazno, 0.0)["trosok_mkd"]
+    osnova = lp_blokovi.bez_baterija(profil, prazno)["trosok_mkd"]
 
     # ── ФАЗА 1 · панели, без батерија, без LP ──
     pv_redovi = []
     for kwp in config.PV_KANDIDATI:
         c = ceni.presmetaj_cena(kwp, 0, krov, ima_inv)
         pv = BAZA["pv_power_kw"] * (c["kwp"] / config.PV_KWP)
-        trosok = lp_blokovi.bez_baterija(profil, pv, 0.0)["trosok_mkd"]
+        trosok = lp_blokovi.bez_baterija(profil, pv)["trosok_mkd"]
         zasteda = osnova - trosok
         pv_redovi.append({
             "kwp_baran": kwp,
@@ -299,7 +298,7 @@ def optimum():
             trosok = trosok_pv
             dopolnitelno = 0.0
         else:
-            trosok = lp_blokovi.optimiziraj_po_meseci(profil, pv, kap, 0.0)["trosok_mkd"]
+            trosok = lp_blokovi.optimiziraj_po_meseci(profil, pv, kap)["trosok_mkd"]
             dopolnitelno = ceni.cena_baterija_eur(kap) * config.MKD_PER_EUR
 
         vkupna_inv = najdobar_pv["investicija_mkd"] + dopolnitelno
@@ -454,7 +453,6 @@ def sizing():
 
     pv_kwp = float(p.get("pv") or 0.0)
     caps = [c for c in (p.get("caps") or list(config.BATERII)) if c and c > 0]
-    cena_izvoz = float(p.get("feed_in") or 0.0)
 
     try:
         profil, izv = _profil_za_baranje(p)
@@ -476,7 +474,7 @@ def sizing():
     log.info("Барање: %s · %s kWh/год · %s kWp · батерии %s",
              izv.get("izvor"), izv.get("kwh_godisno"), pv_kwp, caps)
 
-    osnova = lp_blokovi.bez_baterija(profil, pv, cena_izvoz)
+    osnova = lp_blokovi.bez_baterija(profil, pv)
     trosok_bez = osnova["trosok_mkd"] / GODINI
 
     rows = [{
@@ -491,7 +489,7 @@ def sizing():
     }]
 
     for kap in sorted(caps):
-        r = lp_blokovi.optimiziraj_po_meseci(profil, pv, kap, cena_izvoz)
+        r = lp_blokovi.optimiziraj_po_meseci(profil, pv, kap)
         trosok_so = r["trosok_mkd"] / GODINI
         zasteda = trosok_bez - trosok_so
         investicija = float(config.BATERII.get(kap, 0))
@@ -519,7 +517,6 @@ def sizing():
             "pv": pv_kwp,
             "tariff_high": config.VT_BLOKOVI[1][1],
             "tariff_low": config.NT_CENA,
-            "feed_in": cena_izvoz,
             "caps": [0] + sorted(caps),
             "greenje": p.get("greenje", "struja"),
             "blok": _najvisok_blok(osnova["po_blokovi"]),

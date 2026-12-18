@@ -335,7 +335,10 @@
       </div>
     </details>
 
-    <div class="field">
+    <!-- Полето за една месечна сметка е скриено: патот со четири
+         сезонски сметки е поточен. Инпутот останува затоа што
+         preset-копчињата и recalcFromBill сè уште го користат. -->
+    <div class="field" style="display:none;">
       <label>Месечна EVN сметка (МКД)</label>
       <input id="bill" type="number" placeholder="нпр. 10000" min="0" step="100">
       <div class="hint" id="bill-hint"></div>
@@ -447,15 +450,10 @@
           <input id="tariff_high" type="number" value="6.3348" min="1" max="25" step="0.0001">
           
         </div>
-        <div class="field">
+        <div class="field" style="margin-bottom:0;">
           <label>Ниска тарифа НТ (МКД/kWh)</label>
           <input id="tariff_low" type="number" value="2.2493" min="1" max="10" step="0.0001">
           
-        </div>
-        <div class="field" style="margin-bottom:0;">
-          <label>Feed-in (продажба на мрежа, МКД/kWh)</label>
-          <input id="feed_in" type="number" value="0" min="0" max="15" step="0.1">
-<div class="hint">Во Македонија не постои — затоа е нула</div>
         </div>
       </div>
     </details>
@@ -1158,7 +1156,6 @@ async function runSizing() {
     price: avgPricePerKwh,  // placeholder — ќе биде override-ан во frontend
     tariff_high: parseFloat(document.getElementById('tariff_high').value),
     tariff_low:  parseFloat(document.getElementById('tariff_low').value),
-    feed_in:     parseFloat(document.getElementById('feed_in').value),
     caps: caps,
     profil_kluc: EVN_PROFIL_KLUC,
   };
@@ -1513,13 +1510,12 @@ function render(data) {
     // Заштеда со PV + батерија = (cost без ништо) − (cost со оптимала батерија)
     // Но noBat веќе е „baseline" со PV (кога pv=5 kWp е стандардно pre-existing).
     // За корисници без PV, мора да го вклучиме и бенефитот од PV-от.
-    // Приближно: PV заштеда = kWp × yield × self-consumption_rate × avg_tariff + export × feed_in
+    // Приближно: PV заштеда = kWp × yield × self-consumption_rate × avg_tariff
+    // Вишокот НЕ носи приход — во Македонија нема откуп, па тој дел отпаѓа.
     const avgTariff = 0.6 * data.inputs.tariff_high + 0.4 * data.inputs.tariff_low;
-    const feedIn = data.inputs.feed_in;
     const pvAnnualKwh = pvKwp * PV_YIELD_KWH_PER_KWP;
     const selfCons = (best.self_consumption_pct || 70) / 100;
-    const pvSavingsAnnual = pvAnnualKwh * selfCons * avgTariff
-                          + pvAnnualKwh * (1 - selfCons) * feedIn;
+    const pvSavingsAnnual = pvAnnualKwh * selfCons * avgTariff;
     const totalAnnualSavings = pvSavingsAnnual + best.annual_savings_mkd;
     const totalPayback = totalMkd / Math.max(1, totalAnnualSavings);
 
@@ -2185,18 +2181,6 @@ function optTabela(naslov, redovi, najdobar, kolonki, kluc){
           + (d.grupa ? ' · група: <b style="color:var(--ink);">'
                        + (GRUPI[d.grupa] || d.grupa) + '</b>' : '')
           + (d.odnos_zima_leto ? ' · зима/лето ' + d.odnos_zima_leto : '');
-      }
-      // несовпаѓање со одговорот за греење — се кажува веднаш
-      const stara = document.getElementById('opis-poraka');
-      if (stara) stara.remove();
-      if (d.poraka) {
-        const div = document.createElement('div');
-        div.id = 'opis-poraka';
-        div.style.cssText = 'margin-top:8px; padding:10px 12px; border-radius:8px;'
-          + 'background:rgba(251,191,36,0.08); border-left:3px solid var(--accent);'
-          + 'font-size:11.5px; color:var(--muted); line-height:1.5;';
-        div.textContent = d.poraka;
-        hint.parentNode.appendChild(div);
       }
     } catch (e) {
       /* тивко — ова е само помош, не пречи на пресметката */

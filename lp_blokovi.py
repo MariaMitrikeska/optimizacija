@@ -157,9 +157,6 @@ def e_visoka_tarifa(index: pd.DatetimeIndex) -> np.ndarray:
 
     ПРЕТПОСТАВКА: ВТ = понеделник–сабота, 07:00–22:00 локално време.
     Сè останато е ниска тарифа.
-
-    Ова мора да се потврди наспроти важечкиот тарифен систем на ЕВН
-    пред да влезе во труд.
     """
     lok = index.tz_convert(config.TIMEZONE)
     den = np.asarray(lok.dayofweek)
@@ -178,24 +175,30 @@ def optimiziraj_godina(
     load: pd.Series,
     pv: pd.Series,
     kapacitet_kwh: float,
-    cena_izvoz: float | None = None,
-    dozvoli_polnenje_od_mreza: bool | None = None,
     verbose: bool = False,
 ) -> dict:
     """Најевтин распоред на батеријата за цела година.
 
     load, pv   — часовни серии со ист tz-aware индекс (kWh по час)
     kapacitet  — капацитет на батеријата во kWh (0 = без батерија)
-    cena_izvoz — колку вреди испорачаната струја. Ако нема откуп → 0.
+
+    СЕКОГАШ ХИБРИДЕН ИНВЕРТЕР
+
+    Батеријата смее да се полни и од панелите и од мрежата по ниска
+    тарифа. Тоа бара хибриден инвертер — а кој го нема, нему цената
+    за хибриден му влегува во инвестицијата (види `ceni.py`). Затоа
+    моделот нема посебен случај за обичен инвертер.
+
+    ВИШОКОТ ВРЕДИ НУЛА
+
+    Во Македонија нема откуп на вишокот од домаќинства. Затоа тој не
+    носи приход и не се следи како променлива — целата заштеда доаѓа
+    од ИЗБЕГНАТО КУПУВАЊЕ, и тоа секогаш од најскапиот тарифен блок
+    надолу.
 
     Враќа речник со вкупниот трошок, разложен по компоненти.
     """
     import pulp  # внатре, за да се вчита модулот и без PuLP
-
-    if cena_izvoz is None:
-        cena_izvoz = float(getattr(config, "FEED_IN", 0.0))
-    if dozvoli_polnenje_od_mreza is None:
-        dozvoli_polnenje_od_mreza = bool(config.DOZVOLI_POLNENJE_OD_MREZA)
 
     idx = load.index
     if not idx.equals(pv.index):
@@ -224,15 +227,10 @@ def optimiziraj_godina(
     gv = [pulp.LpVariable(f"gv{t}", lowBound=0) if vt[t] else 0 for t in range(T)]
     gn = [pulp.LpVariable(f"gn{t}", lowBound=0) if not vt[t] else 0 for t in range(T)]
 
-    # Извозот е променлива САМО ако вреди нешто. Кога вишокот е безвреден
-    # (што е случајот), LP-то нема причина да увезе повеќе отколку што
-    # треба, па билансот може да биде неравенство и s[t] целосно отпаѓа.
-    # Тоа се 8.760 променливи помалку годишно — една третина од моделот.
-    izvoz_vredi = float(cena_izvoz) > 0
-    s = (
-        [pulp.LpVariable(f"s{t}", lowBound=0) for t in range(T)]
-        if izvoz_vredi else None
-    )
+    # Извозот НЕ е променлива. Бидејќи вишокот вреди нула, LP-то нема
+    # причина да увезе ниту еден kWh повеќе од потребното, па билансот
+    # смее да биде неравенство. Тоа се 8.760 променливи помалку
+    # годишно — околу една третина од моделот.
 
     if C > 0:
         ch = [pulp.LpVariable(f"ch{t}", lowBound=0, upBound=max_moc) for t in range(T)]
@@ -255,21 +253,14 @@ def optimiziraj_godina(
     # ── ограничување 1: енергетски биланс, секој час ──
     # Што влегува мора да го покрие тоа што излегува.
     #
-    # Со извоз: равенство, вишокот оди во s[t].
-    # Без извоз: неравенство — вишокот едноставно исчезнува, а LP-то
-    # нема да увезе ниту еден kWh повеќе од потребното затоа што
-    # секој увезен kWh чини пари.
+    # Неравенство: вишокот едноставно исчезнува. LP-то нема да увезе
+    # ниту еден kWh повеќе од потребното затоа што секој увезен kWh
+    # чини пари.
     #
     # Имињата на ограничувањата се изоставени намерно: при 8.760 часа
     # градењето на имињата троши повеќе од самото решавање.
-    if izvoz_vredi:
-        for t in range(T):
-            prob += (pv_v[t] + dis[t] + gv[t] + gn[t]
-                     == load_v[t] + ch[t] + s[t])
-    else:
-        for t in range(T):
-            prob += (pv_v[t] + dis[t] + gv[t] + gn[t]
-                     >= load_v[t] + ch[t])
+    for t in range(T):
+        prob += pv_v[t] + dis[t] + gv[t] + gn[t] >= load_v[t] + ch[t]
 
     # ── ограничување 2: динамика на батеријата ──
     if C > 0:
@@ -284,12 +275,6 @@ def optimiziraj_godina(
             # отколку што има внатре — загубите се делат на двете страни.
             prob += (soc[t + 1]
                      == soc[t] + eta_pat * ch[t] - dis[t] / eta_pat)
-
-        # Полнење од мрежа бара хибриден инвертер. Ако го нема,
-        # батеријата смее да се полни само од панелите.
-        if not dozvoli_polnenje_od_mreza:
-            for t in range(T):
-                prob += ch[t] <= pv_v[t]
 
     # ── ограничување 3: разложување на ВТ по блокови ──
     for m in meseci:
@@ -308,9 +293,7 @@ def optimiziraj_godina(
     mrezarina = pulp.lpSum(
         (gv[t] if vt[t] else gn[t]) for t in range(T)
     ) * config.MREZARINA
-    prihod = pulp.lpSum(s) * float(cena_izvoz) if izvoz_vredi else 0
-
-    prob += vt_trosok + nt_trosok + mrezarina - prihod
+    prob += vt_trosok + nt_trosok + mrezarina
 
     # threads=1 намерно: CBC со повеќе нишки отвора процеси и семафори
     # што остануваат зад себе кога решаваме стотина мали проблеми по ред.
@@ -329,15 +312,10 @@ def optimiziraj_godina(
     gv_v = np.array([val(gv[t]) for t in range(T)])
     gn_v = np.array([val(gn[t]) for t in range(T)])
 
-    if izvoz_vredi:
-        s_v = np.array([val(s[t]) for t in range(T)])
-    else:
-        # Извозот не беше променлива — го сметаме од билансот.
-        ch_v = np.array([val(ch[t]) for t in range(T)])
-        dis_v = np.array([val(dis[t]) for t in range(T)])
-        s_v = np.maximum(
-            pv_v + dis_v + gv_v + gn_v - load_v - ch_v, 0.0
-        )
+    # Извозот не е променлива — се пресметува од билансот, само за приказ.
+    ch_v = np.array([val(ch[t]) for t in range(T)])
+    dis_v = np.array([val(dis[t]) for t in range(T)])
+    s_v = np.maximum(pv_v + dis_v + gv_v + gn_v - load_v - ch_v, 0.0)
 
     po_blokovi = {
         m: [round(val(q[(m, b)]), 4) for b in range(len(blokovi))] for m in meseci
@@ -351,7 +329,6 @@ def optimiziraj_godina(
         "vt_mkd": round(float(V(vt_trosok)), 2),
         "nt_mkd": round(float(V(nt_trosok)), 2),
         "mrezarina_mkd": round(float(V(mrezarina)), 2),
-        "prihod_mkd": round(float(V(prihod)) if izvoz_vredi else 0.0, 2),
         "uvoz_vt_kwh": round(gv_v.sum(), 1),
         "uvoz_nt_kwh": round(gn_v.sum(), 1),
         "izvoz_kwh": round(s_v.sum(), 1),
@@ -364,7 +341,7 @@ def optimiziraj_godina(
     # Без ова меморијата расте со секој решен проблем. Кога алатката
     # решава стотина проблеми по ред, тоа е разликата меѓу да работи
     # и серверот да биде убиен.
-    del prob, gv, gn, s, ch, dis, soc, q
+    del prob, gv, gn, ch, dis, soc, q
     gc.collect()
 
     return rezultat
@@ -434,8 +411,6 @@ def optimiziraj_po_meseci(
     load: pd.Series,
     pv: pd.Series,
     kapacitet_kwh: float,
-    cena_izvoz: float | None = None,
-    dozvoli_polnenje_od_mreza: bool | None = None,
 ) -> dict:
     """Истиот модел, решен како 12 месечни проблеми наместо еден годишен.
 
@@ -465,7 +440,6 @@ def optimiziraj_po_meseci(
         maska = meseci_lok == m
         r = optimiziraj_godina(
             load[maska], pv[maska], kapacitet_kwh,
-            cena_izvoz, dozvoli_polnenje_od_mreza,
         )
         po_blokovi.update(r["po_blokovi"])
         for k, v in r.items():
@@ -488,7 +462,6 @@ def optimiziraj_po_meseci(
 def bez_baterija(
     load: pd.Series,
     pv: pd.Series,
-    cena_izvoz: float | None = None,
 ) -> dict:
     """Трошок без батерија — пресметан директно, без LP.
 
@@ -498,9 +471,6 @@ def bez_baterija(
 
     Ова е основата со која се споредува секоја батерија.
     """
-    if cena_izvoz is None:
-        cena_izvoz = float(getattr(config, "FEED_IN", 0.0))
-
     idx = load.index
     vt = e_visoka_tarifa(idx)
     mesec = kluc_na_mesec(idx)
@@ -514,8 +484,8 @@ def bez_baterija(
     blokovi = granici_na_blokovi()
 
     for m in sorted(set(mesec.tolist())):
-        vt_kwh = float(uvoz[(mesec == m) & vt].sum())
-        vt_mkd += smetka_po_blokovi(vt_kwh)
+        vt_kwh = float(uvoz[(mesec == m) & vt].sum())  # 873
+        vt_mkd += smetka_po_blokovi(vt_kwh)  # 5.776
 
         ostatok, delovi = vt_kwh, []
         for sirina, _ in blokovi:
@@ -524,18 +494,16 @@ def bez_baterija(
             ostatok -= vo
         po_blokovi[m] = delovi
 
-    nt_kwh = float(uvoz[~vt].sum())
+    nt_kwh = float(uvoz[~vt].sum())   
     nt_mkd = nt_kwh * config.NT_CENA
     mrezarina = float(uvoz.sum()) * config.MREZARINA
-    prihod = float(izvoz.sum()) * float(cena_izvoz)
 
     pv_vkupno = float(pv.sum())
     return {
-        "trosok_mkd": round(vt_mkd + nt_mkd + mrezarina - prihod, 2),
+        "trosok_mkd": round(vt_mkd + nt_mkd + mrezarina, 2),
         "vt_mkd": round(vt_mkd, 2),
         "nt_mkd": round(nt_mkd, 2),
         "mrezarina_mkd": round(mrezarina, 2),
-        "prihod_mkd": round(prihod, 2),
         "uvoz_vt_kwh": round(float(uvoz[vt].sum()), 1),
         "uvoz_nt_kwh": round(nt_kwh, 1),
         "izvoz_kwh": round(float(izvoz.sum()), 1),

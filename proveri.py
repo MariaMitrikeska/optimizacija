@@ -153,11 +153,15 @@ def _():
     assert r["grupa"] == "centralno", r
 
 
-@test("несовпаѓањето со одговорот за греење се пријавува")
+@test("сметките ја одредуваат групата, не одговорот за греење")
 def _():
+    # Сметките велат струјно греење (однос 3.64), одговорот вели дрва.
+    # Победуваат сметките — тие се измерен податок, одговорот е мислење.
     r = podatoci.klasificiraj_od_smetki(
         {"zima": 8000, "prolet": 3000, "leto": 2200, "esen": 3500}, "drva")
-    assert r["grupa"] == "struja" and r["poraka"], r
+    assert r["grupa"] == "struja", r
+    assert r["sovpadnuva_so_greenje"] is False, r
+    assert "poraka" not in r, "предупредувањата се тргнати"
 
 
 @test("четири сметки во денари даваат смислена годишна")
@@ -205,21 +209,21 @@ PROFIL = podatoci.napravi_load_profil(I, None, 10000, "drva")
 
 @test("панелите ја намалуваат сметката")
 def _():
-    bez = lp_blokovi.bez_baterija(PROFIL, NULA, 0.0)
-    so = lp_blokovi.bez_baterija(PROFIL, PV5, 0.0)
+    bez = lp_blokovi.bez_baterija(PROFIL, NULA)
+    so = lp_blokovi.bez_baterija(PROFIL, PV5)
     assert so["trosok_mkd"] < bez["trosok_mkd"]
 
 
 @test("поевтиниот блок секогаш се полни прв")
 def _():
-    r = lp_blokovi.bez_baterija(PROFIL, PV5, 0.0)
+    r = lp_blokovi.bez_baterija(PROFIL, PV5)
     greski = lp_blokovi.proveri(r)
     assert not greski, " | ".join(greski)
 
 
 @test("мрежарината е точно 2.0339 по преземен kWh")
 def _():
-    r = lp_blokovi.bez_baterija(PROFIL, PV5, 0.0)
+    r = lp_blokovi.bez_baterija(PROFIL, PV5)
     uvoz = r["uvoz_vt_kwh"] + r["uvoz_nt_kwh"]
     assert abs(r["mrezarina_mkd"] - uvoz * config.MREZARINA) < 5
 
@@ -228,8 +232,8 @@ def _():
 def _():
     mala = podatoci.napravi_load_profil(I, None, 3000, "drva")
     golema = podatoci.napravi_load_profil(I, None, 22000, "struja")
-    a = lp_blokovi.bez_baterija(mala, NULA, 0.0)["trosok_mkd"] / 3000
-    b = lp_blokovi.bez_baterija(golema, NULA, 0.0)["trosok_mkd"] / 22000
+    a = lp_blokovi.bez_baterija(mala, NULA)["trosok_mkd"] / 3000
+    b = lp_blokovi.bez_baterija(golema, NULA)["trosok_mkd"] / 22000
     assert b > a, (a, b)
 
 
@@ -249,7 +253,7 @@ if IMA_PULP:
 
     @test("батеријата никогаш не ја зголемува сметката")
     def _():
-        bez = lp_blokovi.bez_baterija(P1, V1, 0.0)
+        bez = lp_blokovi.bez_baterija(P1, V1)
         so = lp_blokovi.optimiziraj_godina(P1, V1, 10)
         assert so["trosok_mkd"] <= bez["trosok_mkd"] + 1
 
@@ -262,7 +266,7 @@ if IMA_PULP:
     @test("нула капацитет = пресметка без батерија")
     def _():
         a = lp_blokovi.optimiziraj_godina(P1, V1, 0)
-        b = lp_blokovi.bez_baterija(P1, V1, 0.0)
+        b = lp_blokovi.bez_baterija(P1, V1)
         assert abs(a["trosok_mkd"] - b["trosok_mkd"]) < 1
 
     @test("блок-логиката се држи и со батерија")
@@ -322,9 +326,38 @@ def _():
     assert abs(sum(r["stavki_eur"].values()) - r["vkupno_eur"]) < 0.01
 
 
-@test("feed-in е нула")
+@test("нема откуп на вишокот никаде во моделот")
 def _():
-    assert config.FEED_IN == 0.0, config.FEED_IN
+    import pathlib
+    assert not hasattr(config, "FEED_IN"), "FEED_IN се вратил во config"
+    for ime in ("lp_blokovi.py", "api.py", "index.html"):
+        tekst = pathlib.Path(ime).read_text(encoding="utf-8")
+        for zbor in ("feed_in", "feedIn", "cena_izvoz", "prihod"):
+            assert zbor not in tekst, f"{ime} сè уште спомнува {zbor}"
+
+
+@test("повиците кон lp_blokovi имаат точен број аргументи")
+def _():
+    import ast, inspect, pathlib
+    import lp_blokovi
+    drvo = ast.parse(pathlib.Path("api.py").read_text(encoding="utf-8"))
+    for jazol in ast.walk(drvo):
+        if not isinstance(jazol, ast.Call):
+            continue
+        f = jazol.func
+        if not (isinstance(f, ast.Attribute)
+                and isinstance(f.value, ast.Name)
+                and f.value.id == "lp_blokovi"):
+            continue
+        fn = getattr(lp_blokovi, f.attr, None)
+        assert fn is not None, f"lp_blokovi.{f.attr} не постои (api.py ред {jazol.lineno})"
+        potpis = inspect.signature(fn)
+        try:
+            potpis.bind(*[None] * len(jazol.args),
+                        **{k.arg: None for k in jazol.keywords})
+        except TypeError as e:
+            raise AssertionError(
+                f"api.py ред {jazol.lineno}: lp_blokovi.{f.attr}(...) — {e}")
 
 
 print("\n8 · API")

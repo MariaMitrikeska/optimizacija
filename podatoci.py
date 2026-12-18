@@ -374,30 +374,22 @@ def klasificiraj_od_smetki(
         po_sto = "по однос зима/лето"
 
     # Очекувана група според одговорот за греење
-    ocekuvano = "struja" if greenje == "struja" else None
+    # Што би очекувале според одговорот за греење. Топлинската пумпа
+    # е намерно изоставена — таа е меѓу двете групи, па несовпаѓањето
+    # кај неа не значи ништо.
+    OCEKUVANO = {"struja": "struja", "drva": "centralno"}
+    ocekuvano = OCEKUVANO.get(greenje)
     sovpadnuva = ocekuvano is None or ocekuvano == grupa
 
-    poraka = None
-    if godisno < PRAG_NISKA_POTROSUVACKA and greenje == "struja":
-        poraka = (
-            f"Рече дека грееш на струја, но трошиш само "
-            f"{godisno:,.0f} kWh годишно. Измерените куќи со струјно "
-            f"греење трошат 19.000–27.000. Ја користам кривата за мала "
-            f"потрошувачка."
-        ).replace(",", ".")
-    elif ocekuvano == "struja" and grupa != "struja":
-        poraka = (
-            f"Рече дека грееш на струја, но односот зима/лето ти е "
-            f"{odnos:.2f} — премногу рамен за струјно греење "
-            f"(измерените се околу {odnosi['struja']:.1f}). "
-            f"Провери ги сметките."
-        )
-    elif greenje and greenje != "struja" and grupa == "struja":
-        poraka = (
-            f"Рече дека не грееш на струја, но односот зима/лето ти е "
-            f"{odnos:.2f} — исто како кај куќите со струјно греење. "
-            f"Можеби има клими што се користат повеќе отколку што мислиш."
-        )
+    # ЗОШТО НЕМА ПРЕДУПРЕДУВАЊЕ ЗА НЕСОВПАЃАЊЕ
+    #
+    # Групата СЕКОГАШ се одредува од сметките, никогаш од одговорот
+    # за греење. Сметките се измерен податок, одговорот е мислење.
+    # Затоа несовпаѓањето не е грешка на корисникот и нема што да му
+    # се соопшти — алатката веќе го прави правилното.
+    #
+    # `sovpadnuva_so_greenje` останува во одговорот, за кој сака да
+    # ја следи честотата на несовпаѓања.
 
     return {
         "grupa": grupa,
@@ -405,7 +397,6 @@ def klasificiraj_od_smetki(
         "odnos_zima_leto": round(odnos, 2),
         "odnosi_na_oblicite": {k: round(v, 2) for k, v in odnosi.items()},
         "sovpadnuva_so_greenje": sovpadnuva,
-        "poraka": poraka,
     }
 
 
